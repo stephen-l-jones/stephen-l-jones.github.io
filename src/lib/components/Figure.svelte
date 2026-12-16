@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { markdownWidth } from '$lib/constants';
 
 	export let href = '';
@@ -18,18 +19,24 @@
 	hrefNormal.replace('#small', '');
 	hrefSmall.replace('#small', '');
 
-	$: if (img) {
-		img.addEventListener('load', () => {
+	// The image is in the server-rendered HTML, so it may finish loading before
+	// this component hydrates: read its width now, and again on any later load
+	// (such as switching between the small and normal sources).
+	onMount(() => {
+		const updateWidth = () => {
 			width = img.naturalWidth;
-		});
-	}
+		};
+		if (img.complete && img.naturalWidth) updateWidth();
+		img.addEventListener('load', updateWidth);
+		return () => img.removeEventListener('load', updateWidth);
+	});
 </script>
 
 <div
 	class="markdown-figure"
 	class:float-right={floatRight}
 	class:float-left={floatLeft}
-	style={floatSide
+	style={floatSide || !width
 		? undefined
 		: `margin-left: calc(50% - (.5 * min(100vw - 40px, ${width}px))); width: max(min(100vw - 40px, ${width}px), ${markdownWidth.min}px)`}
 >
