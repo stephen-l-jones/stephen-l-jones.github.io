@@ -25,6 +25,16 @@ npm run dev
 npm run dev -- --open
 ```
 
+## Updating page and source data
+
+Edit `content/site-data.xlsx`, then write its sheets to the CSV files the site reads:
+
+```bash
+npm run export-data
+```
+
+The `case-sources` sheet becomes `src/lib/case-sources.csv`, and `site-pages` becomes `src/lib/site-pages.csv`. Row 1 of each sheet holds the column names. Commit the workbook and the CSVs together.
+
 ## Building
 
 To create a production version of your app:
