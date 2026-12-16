@@ -13,6 +13,8 @@ const config = {
 		// See https://kit.svelte.dev/docs/adapters for more information about adapters.
 		adapter: adapter(),
 		prerender: {
+			// Nothing links to these files, so name them for the prerenderer.
+			entries: ['*', '/sitemap.xml', '/robots.txt', '/llms.txt'],
 			// Report broken links and anchors in the build log without stopping the deploy.
 			handleHttpError: ({ path, referrer, message }) => {
 				console.warn(`Broken link: ${path} (linked from ${referrer}): ${message}`);
