@@ -8,6 +8,10 @@ const tagNames = [
     'Environment'
 ];
 
+// Used in page titles ("Article title | Stephen Jones") and social previews.
+const siteName = 'Stephen Jones';
+const siteOrigin = 'https://stephen-l-jones.github.io';
+
 const emptyNavPage: NavPage = {
     slug: '' as string,
     folder: '' as string,
@@ -19,4 +23,4 @@ const emptyNavPage: NavPage = {
 
 const markdownWidth = { min: 320, max: 640 };
 
-export { tagNames, emptyNavPage, markdownWidth };
+export { tagNames, emptyNavPage, markdownWidth, siteName, siteOrigin };

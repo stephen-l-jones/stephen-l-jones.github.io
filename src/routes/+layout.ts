@@ -5,7 +5,6 @@ import sitePages from '$lib/site-pages.csv?raw';
 import { tagNames } from '$lib/constants';
 
 export const prerender = true;
-export const ssr = false;
 
 
 export const load: LayoutLoad = () => {

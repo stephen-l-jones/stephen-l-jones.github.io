@@ -7,6 +7,7 @@
 	import Endnote from '$lib/components/Endnote.svelte';
 	import EndnoteParagraph from '$lib/components/EndnoteParagraph.svelte';
 	import Link from '$lib/components/Link.svelte';
+	import PageHead from '$lib/components/PageHead.svelte';
 
 	export let markdown = '';
 	export let navPage: NavPage;
@@ -26,6 +27,8 @@
 
 	$: tokens = flagNestedText(new Lexer().lex(markdown));
 </script>
+
+<PageHead title={navPage.title} description={navPage.subtitle} image={navPage.iref} type="article" />
 
 <div class="markdown">
 	<div class="markdown-styling" class:table-ruled={navPage.tableStyle === 'ruled'}>

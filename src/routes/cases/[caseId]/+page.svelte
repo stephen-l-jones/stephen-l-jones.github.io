@@ -4,6 +4,7 @@
 	import TagButton from '../../../lib/components/TagButton.svelte';
 	import type { PageData } from './$types';
 	import { tagNames } from '$lib/constants';
+	import PageHead from '$lib/components/PageHead.svelte';
 	export let data: PageData;
 
 	let sortOrder: 'ascending' | 'descending' = 'ascending';
@@ -45,6 +46,12 @@
 		tagFilter = tagFilter;
 	}
 </script>
+
+<PageHead
+	title={data.navPage.title ? `${data.navPage.title}: sources` : 'Case sources'}
+	description={data.navPage.subtitle}
+	image={data.navPage.iref}
+/>
 
 <div class="button-row">
 	<SortButton label="Date" bind:sortOrder />
