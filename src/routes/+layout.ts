@@ -40,14 +40,15 @@ export const load: LayoutLoad = () => {
 
         return {
             slug: source.slug,
-            media: source.media,
+            media: source.media.trim(),
             headline: source.headline,
             subhead: source.subhead,
             date: new Date(source.date),
             publisher: source.publisher,
             href: source.href,
-            iref:
-                source.iref || 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+            // With no image of its own, a source shows its media type's icon,
+            // static/img/media-<type>.svg ("press release" → media-press-release.svg).
+            iref: source.iref || `media-${source.media.trim().toLowerCase().replace(/\s+/g, '-')}.svg`,
             tags: tags
         };
     });
