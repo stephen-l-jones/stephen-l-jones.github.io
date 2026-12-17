@@ -1,9 +1,11 @@
-###### Updated January 2025
+###### Updated December 2026
 
-Bluesky, a fledgling social media competitor of Elon Musk’s X, has surged. It surpassed 25 million users by the end of 2024, less than a year after it opened its doors to everyone. Much of its growth occured near the 2024 U.S. presidential election when Musk was championing Donald Trump.
+BLUESKY took off after Elon Musk bought Twitter and renamed it X. Twitter cofounder Jack Dorsey conceived of Bluesky, and Jay Graber built it into an X lookalike with two key differences. Users choose *custom feeds*⁠—timelines that other users build around topics such as NBA basketball or cat videos⁠—and an open protocol lets them take their followers to other apps. Bluesky grew from 10 million registered users in September 2024 to more than 41 million by the end of 2025.
 
-Bluesky was the brainchild of Jack Dorsey, the co-founder of Twitter, which Musk acquired and rebranded as X. Dorsey charged Jay Graber with building Bluesky, and she became its CEO when it was spun out in 2021. 
+But usage has declined. Bluesky’s mobile app lost about half its monthly active users between late 2024 and mid-2026, falling to 10.7 million. Other X competitors have had mixed results. Meta’s Threads passed X in daily mobile users in early 2026. But Truth Social, which Donald Trump launched in 2022 after Twitter banned him, lost about 40% of its daily mobile users in the year to July 2026.
 
-Bluesky has many similarities to X but also noteable differences. Yet, is it distinctive enough to compete long term with X, which had over 330 million active users at the end of 2024? In other words, is Bluesky a flash in the pan after a contentious presidential election? Or can it grow to be a formidable rival to X?
+Bluesky is betting future growth on its distinctive functionality. Its 2026 plan puts custom feeds at the center of the app and adds features for live events such as games and election nights, when people want to talk in real time. Bluesky still sells no ads. Instead, it plans to earn money from transactions among users, such as buying, selling, and fundraising.
+
+Is Bluesky a viable long-term competitor to X, or a reaction to Musk’s takeover of Twitter that will fade with time? How does Bluesky’s value proposition compare with those of X and Threads? What does the contrasting performance of Threads and Truth Social suggest about Bluesky’s prospects?
 
 ---
