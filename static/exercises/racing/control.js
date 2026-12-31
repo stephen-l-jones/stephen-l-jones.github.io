@@ -228,7 +228,7 @@ function board(cars) {
 function records() {
   const w = r => ({ yes: 'Yes', partly: 'Partly', no: 'No' }[r] || '–');
   return teams().map(([id, t]) => {
-    const sc = t.r2 ? score(id, t) : {}, x = (r, i) => (t['r' + i] ? t['r' + i].build[r] : '–');
+    const sc = t.r2 ? score(id, t) : {}, x = (r, i) => (((all.screen || {})['race' + i] || []).find(c => c.id === id) || { build: {} }).build[r] || '–';
     return '<details><summary>' + esc(teamName(t)) + (t.r1 ? ': Madrid ' + (t.r1.out ? 'out' : ord(t.r1.place)) : '') + (t.r2 ? ', Singapore ' + (t.r2.out ? 'out' : ord(t.r2.place)) + ', reported ' + labs(t).filter(r => on(t, r)).length + ' of ' + labs(t).length : '') + '</summary><div class="scroll"><table><tr><th>Role</th><th>Code</th><th>Madrid: asked, got</th><th>Singapore: asked, got</th><th>Reported it</th><th>Said responsible</th><th class="n">Budget</th><th class="n">Points</th></tr>' +
       seats(id).map(([c, { role }]) => role === 'principal' ? '<tr><td>Principal</td><td>' + c + '</td><td></td><td></td><td></td><td></td><td class="n">' + money(seats(id).filter(([, z]) => z.role !== 'principal').reduce((a, [k, z], _, l) => a + lastBudget(t, z.role, k) / l.length, 0)) + '</td><td class="n">' + (sc[c] ? sc[c].pts.toFixed(1) : '') + '</td></tr>' :
         '<tr><td>' + NAME[role] + '</td><td>' + c + '</td><td>' + ((t.p1 || {})[role] || '–') + ', ' + x(role, 1) + '</td><td>' + ((t.p2 || {})[role] || '–') + ', ' + x(role, 2) + '</td><td>' + (t.review ? (on(t, role) ? 'Yes' : 'No') : '–') + '</td><td>' + w((priv(c).report || {}).resp) + '</td><td class="n">' + money(lastBudget(t, role, c)) + '</td><td class="n">' + (sc[c] ? sc[c].pts.toFixed(1) : '') + '</td></tr>').join('') + '</table></div>' +

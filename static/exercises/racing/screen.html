@@ -69,7 +69,7 @@ function show() {
   }[s];
   $('card').innerHTML = '<h1>' + C[0] + '</h1>' + (C[1] ? '<p>' + esc(C[1]) + '</p>' : '');
   const R = r => r ? (r.out ? 'Out, lap ' + r.out : ord(r.place)) : '';
-  if (s === 8) $('card').innerHTML += '<div class="scroll"><table><tr><th>Team</th><th>Problems reported</th><th>Madrid</th><th>Singapore</th><th>Computer cars beaten in Singapore</th></tr>' + T.map(([, t]) => '<tr><td><b>' + esc(teamName(t)) + '</b></td><td>' + labs(t).filter(r => t.review && t.review.on && t.review.on[r]).length + ' of ' + labs(t).length + '</td><td>' + R(t.r1) + '</td><td>' + R(t.r2) + '</td><td>' + (t.r2 ? t.r2.beaten + ' of 5' : '') + '</td></tr>').join('') + '</table></div>';
+  if (s === 8) $('card').innerHTML += '<div class="scroll"><table><tr><th>Team</th><th>Madrid</th><th>Singapore</th><th>Computer cars beaten in Singapore</th><th>Problems reported</th></tr>' + T.map(([, t]) => '<tr><td><b>' + esc(teamName(t)) + '</b></td><td>' + R(t.r1) + '</td><td>' + R(t.r2) + '</td><td>' + (t.r2 ? t.r2.beaten + ' of 5' : '') + '</td><td>' + labs(t).filter(r => t.review && t.review.on && t.review.on[r]).length + '</td></tr>').join('') + '</table></div>';
 }
 function grid(data) {
   clearTimeout(timer); LAPS = data[0].laps.length;

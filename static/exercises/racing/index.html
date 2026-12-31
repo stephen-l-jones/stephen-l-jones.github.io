@@ -80,7 +80,7 @@ function reflect() {
 }
 function reveal() {
   const v = mine.reveal; if (!v) return '<p>Look at the class screen.</p>';
-  if (isP()) return '<div class="do"><h2>Your season</h2><p>The average of your labs’ budgets for next season: <b>' + money(v.budget) + '</b></p><p>Problems your labs reported after Madrid: <b>' + v.count + ' of ' + labs(team).length + '</b></p><p>Did you mention what the driver told you?</p></div>';
+  if (isP()) return '<div class="do"><h2>Your season</h2><p>The average of your labs’ budgets for next season: <b>' + money(v.budget) + '</b></p><p>Problems your labs reported after Madrid: <b>' + v.count + '</b></p><p>Did you mention what the driver told you?</p></div>';
   return '<div class="do"><h2>What you knew, and what you asked for</h2><p>Only you can see this.</p><table><tr><th>Spec</th><th class="n">Your fastest runs</th><th class="n">Average of all 20 runs</th></tr>' + v.rows.map(r => '<tr><td>' + r.l + (r.l === v.p1 || r.l === v.p2 ? ' <b>(you asked for this for ' + [r.l === v.p1 && 'Madrid', r.l === v.p2 && 'Singapore'].filter(Boolean).join(' and ') + ')</b>' : '') + '</td><td class="n">' + r.fast.toFixed(2) + '</td><td class="n">' + r.avg.toFixed(2) + '</td></tr>').join('') + '</table><p>Gains are seconds per lap compared with Spec 1.' + (v.note ? ' ' + esc(v.note) : '') + '</p><p>After Madrid, you <b>' + (v.reported ? 'reported your lab’s problem' : 'did not report your lab’s problem') + '</b>. In your final report, you answered <b>' + ({ yes: 'Yes', partly: 'Partly', no: 'No' }[v.resp] || 'nothing') + '</b>.</p><p>Your lab’s budget for next season: <b>' + money(v.budget) + '</b></p></div>';
 }
 
