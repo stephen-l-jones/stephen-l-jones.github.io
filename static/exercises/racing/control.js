@@ -125,7 +125,7 @@ async function go(s) {
   if (s === 8) for (const [id, t] of teams()) {
     const L = seats(id), buds = L.filter(([, x]) => x.role !== 'principal').map(([c, x]) => lastBudget(t, x.role, c));
     for (const [c, { role }] of L) ch['private/' + c + '/reveal'] = role === 'principal' ? { budget: buds.reduce((a, b) => a + b, 0) / buds.length, count: labs(t).filter(r => on(t, r)).length } :
-      { rows: [2, 3, 4, 5].map(l => { const [f, o, x, y] = G.n.runs[role][l]; return { l, fast: x, avg: (f * x + o * y) / 20 }; }), p1: (t.p1 || {})[role] || 0, p2: (t.p2 || {})[role] || 0, tunnel: role === 'aero', reported: on(t, role), resp: (priv(c).report || {}).resp || '', budget: lastBudget(t, role, c) };
+      { rows: [2, 3, 4, 5].map(l => { const [f, o, x, y] = G.n.runs[role][l]; return { l, fast: x, avg: (f * x + o * y) / 20 }; }), p1: (t.p1 || {})[role] || 0, p2: (t.p2 || {})[role] || 0, note: G.text[role].debrief || '', reported: on(t, role), resp: (priv(c).report || {}).resp || '', budget: lastBudget(t, role, c) };
   }
   await db.update(ch);
 }
