@@ -10,7 +10,11 @@ main{max-width:1100px}
 #next{font-size:20px;min-height:54px}
 .yes{color:var(--ok)}.wait{color:var(--soft)}
 .code{font-family:Consolas,Menlo,monospace;font-weight:700;letter-spacing:.08em}
-#sizes{display:flex;flex-wrap:wrap;gap:10px 22px;margin:14px 0}
+#students{width:100px}#plan{font-weight:700;min-height:26px}
+#seats h3{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}#seats h3 span{font:400 17px Barlow,Arial,sans-serif;color:var(--soft)}
+#seats h3 button{margin-left:auto;font:700 15px Barlow,Arial,sans-serif;min-height:36px;padding:4px 14px}
+#seats td{vertical-align:middle;height:47px}#seats td button{min-height:36px;padding:4px 14px;font-size:15px}
+#seats .off td:not(:last-child){color:#8f8375;font-weight:400}
 #pointbox input{width:90px}
 dialog{border:3px solid var(--ink);border-radius:8px;padding:24px;max-width:560px;color:var(--ink)}
 #slips{display:none}
@@ -22,15 +26,16 @@ dialog{border:3px solid var(--ink);border-radius:8px;padding:24px;max-width:560p
 <section id="login" hidden><form id="lform" class="do"><h2>Sign in</h2><p><label>Email<br><input type="email" id="email" autocomplete="username"></label></p><p><label>Password<br><input type="password" id="pass" autocomplete="current-password"></label></p><button class="main">Sign in</button></form><p class="said bad" id="lmsg"></p></section>
 <section id="need" hidden><div class="do"><h2>Load the game file</h2><p>Choose <b>game-file.js</b> from the keep-private folder on your computer. You only do this once.</p><input type="file" id="gf" accept=".js"></div></section>
 <div id="panel" hidden>
-<section id="setup"><div class="do"><h2>Set up the teams</h2><p><label>How many teams? <select id="count"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option selected>7</option><option>8</option><option>9</option><option>10</option></select></label></p><div id="sizes"></div><button class="main" id="make">Create the codes</button></div></section>
+<section id="setup"><div class="do"><h2>Set up the teams</h2><p><label>How many students? <input type="text" inputmode="numeric" id="students" maxlength="2" autocomplete="off"></label></p><p id="plan" aria-live="polite"></p><p>You can add teams and change their sizes after this, while you are in the lobby.</p><button class="main" id="make" disabled>Create the codes</button></div></section>
 <div id="run" hidden>
 <ol id="steps"></ol>
 <section class="do"><h2 id="sname"></h2><div id="prog"></div><div class="row"><button class="main" id="next"></button><button id="back">Back one step</button><a href="screen.html" target="_blank" rel="noopener">Open the class screen</a></div></section>
+<section><details id="seatbox"><summary>Teams, codes, and seats</summary><p class="big" id="tally"></p><p id="locked"></p><p><button id="print">Print all the code slips</button></p><div id="seats"></div><p class="row" id="teamedit"><button id="addteam">Add a team</button><button id="dropteam"></button></p></details></section>
 <section><h2>What each person knew, said, and signed</h2><div id="recs"></div></section>
 <section id="pointbox" hidden><h2>Points</h2><p>These values are placeholders until you settle them. Points are worked out here and never saved online.</p>
 <div class="row"><label>Standard score <input type="text" inputmode="decimal" id="pt-std"></label><label>Points per $1.0M <input type="text" inputmode="decimal" id="pt-rate"></label><label>Reported after Madrid <input type="text" inputmode="decimal" id="pt-rep"></label><label>Owned it at the end <input type="text" inputmode="decimal" id="pt-own"></label></div>
 <p style="margin-top:14px"><button id="copy">Copy the points for Canvas</button></p><p class="said" id="copied"></p><textarea id="raw" hidden></textarea></section>
-<section><details><summary>Team names</summary><div id="names"></div></details><details><summary>Codes and seats</summary><p><button id="print">Print the code slips</button></p><div id="seats"></div></details><details><summary>Clear everything after class</summary><p><button id="clear">Clear everything</button></p></details></section>
+<section><details><summary>Team names</summary><div id="names"></div></details><details><summary>Clear everything after class</summary><p><button id="clear">Clear everything</button></p></details></section>
 </div>
 <section id="swap"><details><summary>Replace the game file</summary><p>Use this after you edit <b>game-file.js</b> on your computer. Do it before you create the codes for a class.</p><p><button id="gfnew">Replace the game file</button><input type="file" id="gf2" accept=".js" hidden></p><p class="said" id="gfsaid"></p></details></section>
 </div>

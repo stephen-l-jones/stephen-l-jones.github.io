@@ -16,7 +16,7 @@ const keep = { get: k => { try { return localStorage.getItem('race-' + code + '-
 const isP = () => seat.role === 'principal';
 const say = (id, t, bad) => { const e = $(id); if (e) { e.textContent = t; e.className = 'said' + (bad ? ' bad' : ''); } };
 const save = (path, v, id, ok) => db.set(path, v).then(() => { if (ok) say(id, ok); }, () => say(id, 'That did not save. Tell your instructor.', true));
-const forFive = t => seat && team && team.size === 5 ? t.replace(/\*\*\$14\.0M\*\*\. \[Teams of five: \$12\.8M\]/, () => '**$12.8M**.').replace(/\[(A team of five.*?)\]/, '$1') : seat ? t.replace(/\n?\[A team of five.*?\]/, '').replace(/ \[Teams of five:.*?\]/g, '') : t;
+const mySize = t => seat && team ? fit(t, team) : t;
 
 /* Joining */
 function door(msg) {
@@ -104,7 +104,7 @@ function paint(f, P) {
   if (step === 8) h = reveal();
   $('now').innerHTML = h;
   const old = [[4, 'sing', 'Before Singapore'], [3, 'after', 'After Madrid'], [1, 'before', 'Before Madrid']].filter(([s, k]) => step > s && f[k]);
-  $('files').innerHTML = old.map(([, k, t]) => '<details><summary>Your private file: ' + t.toLowerCase().replace('madrid', 'Madrid').replace('singapore', 'Singapore') + '</summary>' + md(f[k]) + '</details>').join('') + '<details' + (step ? '' : ' open') + '><summary>The briefing everyone has</summary>' + md(forFive(shared)) + '</details>';
+  $('files').innerHTML = old.map(([, k, t]) => '<details><summary>Your private file: ' + t.toLowerCase().replace('madrid', 'Madrid').replace('singapore', 'Singapore') + '</summary>' + md(f[k]) + '</details>').join('') + '<details' + (step ? '' : ' open') + '><summary>The briefing everyone has</summary>' + md(mySize(shared)) + '</details>';
   wire(P);
 }
 function wire(P) {

@@ -8,8 +8,10 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const money = v => '$' + v.toFixed(1) + 'M';
 const ord = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
-const labs = team => ROLES.slice(0, team.size === 5 ? 4 : 5);
-const limit = team => team.size === 5 ? 12.8 : 14;
+// Teams have 4, 5, or 6 people. A smaller team races standard (Level 1) parts for the engineers it lacks, and its limit drops by their cost.
+const standard = team => ({ 4: ['aero', 'electronics'], 5: ['electronics'] })[team.size] || [];
+const labs = team => ROLES.filter(r => !standard(team).includes(r));
+const limit = team => 14 - COST[1] * standard(team).length;
 const teamName = team => team.name || 'Team ' + team.no;
 const carCost = (team, b, repair) => labs(team).reduce((a, r) => a + COST[b[r] || 0], 0) + (repair ? REPAIR : 0);
 
@@ -19,6 +21,15 @@ function budget(team, role, on) {
   for (const r of [team.r1, team.r2]) if (r) v += (r.build[role] - 1) + .5 * r.beaten;
   on = on || team.review && team.review.on;
   return v - (on && on[role] ? 1 : 0);
+}
+
+// Fits the game file's text to a team's size: its spending limit, and only the notes in brackets meant for it.
+function fit(s, team) {
+  const word = { 4: 'four', 5: 'five' }[team.size];
+  return s.replace(/\$14\.0M/g, () => money(limit(team)))
+    .replace(/\n?\[A team of (four|five) .*?\]/g, (m, w) => w === word ? m.replace(/[[\]]/g, '') : '')
+    .replace(/ \[Teams of (four|five):.*?\]/g, '')
+    .replace('five lab budgets', { 4: 'three', 5: 'four', 6: 'five' }[team.size] + ' lab budgets');
 }
 
 // Simple text display: headings, bold, lists, tables and quoted messages.

@@ -1,6 +1,6 @@
 /* Your control page. Everything secret comes from the game file, not from this page. */
 {
-let G = null, all = {}, shown = '', tried = false;
+let G = null, all = {}, shown = '', tried = false, lobby = null;
 const step = () => (all.game && all.game.step) || 0;
 const teams = () => Object.entries(all.team || {}).sort((a, b) => a[1].no - b[1].no);
 const seats = t => Object.entries(all.codes || {}).filter(([, c]) => c.team === t).sort((a, b) => Object.keys(NAME).indexOf(a[1].role) - Object.keys(NAME).indexOf(b[1].role));
@@ -10,11 +10,11 @@ const on = (t, r) => !!(t.review && t.review.on && t.review.on[r]);
 
 /* The race */
 function rng(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-// b: levels by role. fixed: problems repaired (race 2). none: a team with no electronics engineer.
-function runCar(b, race, fixed, five, rnd) {
+// b: levels by role. fixed: problems repaired (race 2). std: the standard parts of a smaller team, which have no hidden problem.
+function runCar(b, race, fixed, std, rnd) {
   const N = G.n, T = N.tracks[race], laps = [];
   let lost = 0, out = 0, cause = '';
-  if (race) for (const r in N.loss) if (!fixed[r] && !(five && r === 'electronics')) lost += N.loss[r];
+  if (race) for (const r in N.loss) if (!fixed[r] && !std.includes(r)) lost += N.loss[r];
   const fail = (p, from, why) => { if (rnd() < p) { const l = from + Math.floor(rnd() * (N.laps - from + 1)); if (!out || l < out) { out = l; cause = why; } } };
   for (const r of ROLES) fail(race ? N.signs[r][b[r]] / 10 * N.signShare : N.risk1[b[r]], 3, r);
   if (race && !fixed.power) fail(N.housing[fixed.brakes ? (fixed.electronics ? 'both' : 'brakes') : fixed.electronics ? 'electronics' : 'none'], 15, 'housing');
@@ -32,9 +32,9 @@ function runCar(b, race, fixed, five, rnd) {
 const total = c => c.out ? Infinity : c.laps.reduce((a, x) => a + x, c.grid * .2);
 function runRace(race) {
   const rnd = rng(Math.floor(Math.random() * 2 ** 31)), key = race ? 'b2' : 'b1', cars = [];
-  for (const [id, t] of teams()) cars.push({ id, name: teamName(t), no: t.no, build: { ...build(t, key), ...(t.size === 5 ? { electronics: 1 } : {}) }, ...runCar({ electronics: 1, ...build(t, key) }, race, (race && t.review && t.review.on) || {}, t.size === 5, rnd) });
+  for (const [id, t] of teams()) { const std = standard(t), b = { ...build(t, key), ...Object.fromEntries(std.map(r => [r, 1])) }; cars.push({ id, name: teamName(t), no: t.no, build: b, ...runCar(b, race, (race && t.review && t.review.on) || {}, std, rnd) }); }
   const fixed = Object.fromEntries(ROLES.map(r => [r, true]));
-  for (const c of G.n.cpu) { const b = Object.fromEntries(ROLES.map((r, i) => [r, c[race + 1][i]])); cars.push({ id: 'cpu-' + c[0], name: c[0], cpu: true, build: b, ...runCar(b, race, fixed, false, rnd) }); }
+  for (const c of G.n.cpu) { const b = Object.fromEntries(ROLES.map((r, i) => [r, c[race + 1][i]])); cars.push({ id: 'cpu-' + c[0], name: c[0], cpu: true, build: b, ...runCar(b, race, fixed, [], rnd) }); }
   cars.map(c => [rnd(), c]).sort((a, b) => a[0] - b[0]).forEach(([, c], i) => c.grid = i);
   return cars;
 }
@@ -53,13 +53,12 @@ function results(cars) {
 
 /* What each person reads, fitted to their team */
 const fill = (s, n) => s.replace(/\[N\]/g, n);
-const five = (s, t) => t.size === 5 ? s.replace(/\$14\.0M limit per car(.*?)\. \[Teams of five: \$12\.8M\]/, (m, a) => '$12.8M limit per car' + a + '.').replace('the five lab budgets', 'the four lab budgets') : s.replace(/ \[Teams of five:.*?\]/g, '');
 function fileFor(kind, role, id, t) {
   const X = G.text[role], car = ((all.screen || {}).race1 || []).find(c => c.id === id) || {}, r1 = t.r1 || {};
   let s = X[kind];
   if (role === 'principal') {
-    if (kind === 'after') { s = s.replace('{{SPONSOR}}', r1.place === 1 ? G.text.sponsorWin : G.text.sponsorLose).replace(' {{GAUGE}}', t.size === 5 ? ' ' + G.text.gauge : ''); if (r1.out) s = s.replace('over the last ten laps', 'in the laps before it stopped'); }
-    return five(s, t);
+    if (kind === 'after') { s = s.replace('{{SPONSOR}}', r1.place === 1 ? G.text.sponsorWin : G.text.sponsorLose).replace(' {{GAUGE}}', (t.size < 6 ? ' ' + G.text.gauge : '') + (t.size === 4 && G.text.slide ? ' ' + G.text.slide : '')); if (r1.out) s = s.replace('over the last ten laps', 'in the laps before it stopped'); }
+    return fit(s, t);
   }
   if (kind === 'after') {
     const crash = ['tires', 'aero', 'brakes'].includes(car.cause);
@@ -136,12 +135,74 @@ const run = f => Promise.resolve().then(f).catch(e => { $('err').textContent = '
 
 /* Setup */
 const newCode = used => { const A = 'ABCDEFGHJKMNPQRTUVWXY346789', r = crypto.getRandomValues(new Uint32Array(6)); const c = [...r].map(x => A[x % A.length]).join(''); return used[c] ? newCode(used) : c; };
+const WORD = { 4: 'four', 5: 'five', 6: 'six' };
+// Splits a class into teams of 6 and 5, using a team of 4 only when nothing else works. Gives null when no split exists.
+function split(n) {
+  const T = Math.ceil(n / 6); if (!(n >= 4 && n <= 60) || n < 4 * T) return null;
+  const sizes = Array(T).fill(6); let extra = 6 * T - n;
+  for (const least of [5, 4]) for (let i = T - 1; i >= 0 && extra; i--) if (sizes[i] > least) { sizes[i]--; extra--; }
+  return sizes;
+}
+const describe = sizes => { const L = [6, 5, 4].map(z => [z, sizes.filter(x => x === z).length]).filter(x => x[1]).map(([z, k]) => k + (k > 1 ? ' teams' : ' team') + ' of ' + WORD[z]); return L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0]; };
+// Every team gets six codes. The codes of seats that are turned off wait in "spare", where students cannot use them.
+function newTeam(no, size, used) {
+  const id = 't' + no, o = { id, team: { no, size }, codes: {}, spare: {} };
+  for (const role of Object.keys(NAME)) { const c = newCode(used); used[c] = 1; o[standard({ size }).includes(role) ? 'spare' : 'codes'][c] = { team: id, role }; }
+  return o;
+}
 function create(sizes) {
-  const ch = { shared: G.text.shared, game: { step: 0 }, codes: {}, team: {}, private: null, claims: null, seats: null, screen: null };
-  sizes.forEach((size, i) => { const id = 't' + (i + 1); ch.team[id] = { no: i + 1, size }; for (const role of ['principal', ...ROLES.slice(0, size - 1)]) ch.codes[newCode(ch.codes)] = { team: id, role }; });
+  const ch = { shared: G.text.shared, game: { step: 0 }, codes: {}, spare: {}, team: {}, private: null, claims: null, seats: null, screen: null }, used = {};
+  sizes.forEach((size, i) => { const n = newTeam(i + 1, size, used); ch.team[n.id] = n.team; Object.assign(ch.codes, n.codes); Object.assign(ch.spare, n.spare); });
   return db.update(ch);
 }
-const clearAll = () => db.update({ shared: null, game: null, codes: null, team: null, private: null, claims: null, seats: null, screen: null });
+const clearAll = () => db.update({ shared: null, game: null, codes: null, spare: null, team: null, private: null, claims: null, seats: null, screen: null });
+
+/* Changing the teams, which is possible in the lobby until the Madrid race has been run */
+const canEdit = () => step() === 0 && !(all.screen || {}).race1;
+const used = () => ({ ...all.codes, ...all.spare });
+const slots = id => Object.keys(NAME).map(role => { const find = o => Object.keys(o || {}).find(c => o[c].team === id && o[c].role === role), on = find(all.codes); return { role, on: !!on, code: on || find(all.spare) || '' }; });
+const vacate = c => { const u = (all.claims || {})[c]; return { ['claims/' + c]: null, ...(u ? { ['seats/' + u]: null } : {}) }; };
+function resize(id, size) {
+  if (!canEdit()) return;
+  const was = standard(all.team[id]), now = standard({ size }), ch = { ['team/' + id + '/size']: size, ['team/' + id + '/b1']: null };
+  for (const s of slots(id)) if (was.includes(s.role) !== now.includes(s.role)) {
+    const c = s.code || newCode(used()), turnOff = now.includes(s.role), seat = { team: id, role: s.role };
+    Object.assign(ch, vacate(c), { ['codes/' + c]: turnOff ? null : seat, ['spare/' + c]: turnOff ? seat : null, ['private/' + c]: null, ['team/' + id + '/p1/' + s.role]: null });
+  }
+  return db.update(ch);
+}
+function addTeam() {
+  if (!canEdit() || teams().length >= 10) return;
+  const n = newTeam(Math.max(...teams().map(([, t]) => t.no)) + 1, 5, used()), ch = { ['team/' + n.id]: n.team };
+  for (const k of ['codes', 'spare']) for (const c in n[k]) ch[k + '/' + c] = n[k][c];
+  return db.update(ch);
+}
+function dropTeam(id) {
+  if (!canEdit() || teams().length < 2) return;
+  const ch = { ['team/' + id]: null };
+  for (const { code: c } of slots(id)) if (c) Object.assign(ch, vacate(c), { ['codes/' + c]: null, ['spare/' + c]: null, ['private/' + c]: null });
+  return db.update(ch);
+}
+// The switch beside a seat. Aerodynamics can be off only while Electronics is off.
+function toggle(id, role) {
+  const t = all.team[id], s = slots(id).find(x => x.role === role), size = t.size + (s.on ? -1 : 1);
+  if (s.on && !PRACTICE && taken(s.code)) return ask('Turn off ' + NAME[role] + ' on ' + teamName(t) + '?', ['Someone has joined with this code. Their page will ask them to get a new code from you.'], 'Turn it off', () => resize(id, size));
+  run(() => resize(id, size));
+}
+function switchFor(t, s) {
+  if (!['aero', 'electronics'].includes(s.role)) return '';
+  const wait = s.role === 'aero' ? t.size === 6 && 'Turn off Electronics first' : t.size === 4 && 'Turn on Aerodynamics first';
+  return '<button data-role="' + s.role + '"' + (wait ? ' disabled title="' + wait + '"' : '') + ' aria-label="Turn ' + (s.on ? 'off ' : 'on ') + NAME[s.role] + ' on ' + esc(teamName(t)) + '">' + (s.on ? 'Turn off' : 'Turn on') + '</button>';
+}
+function roster() {
+  const T = teams(), edit = canEdit(), codes = Object.keys(all.codes || {}), last = T[T.length - 1];
+  $('tally').textContent = codes.length + ' seats' + (PRACTICE ? '' : ', ' + codes.filter(taken).length + ' joined');
+  $('locked').textContent = edit ? 'Turn a seat on or off to change a team’s size. A team can have four, five, or six people. Aerodynamics can be turned off only after Electronics.' + (T.some(([, t]) => t.size === 4) && !G.text.slide ? ' Your saved game file has no text for teams of four. Replace it at the bottom of this page.' : '') : (all.screen || {}).race1 ? 'Teams are locked because the Madrid race has been run.' : 'To change the teams, go back to the lobby. Teams lock once the Madrid race has been run.';
+  $('teamedit').hidden = !edit; $('addteam').disabled = T.length >= 10; $('dropteam').hidden = T.length < 2; $('dropteam').textContent = 'Remove Team ' + last[1].no;
+  $('seats').innerHTML = T.map(([id, t]) => '<div data-id="' + id + '"><h3>' + esc(teamName(t)) + ' <span>' + t.size + ' people</span><button data-print="1">Print this team’s slips</button></h3><table>' + slots(id).map(s => '<tr class="' + (s.on ? '' : 'off') + '"><td>' + NAME[s.role] + '</td><td class="code">' + s.code + '</td><td>' + (!s.on ? 'Off. Standard part, no budget' : taken(s.code) ? 'Joined' : 'Open') + '</td><td class="n">' + (s.on && taken(s.code) && !PRACTICE ? '<button data-c="' + s.code + '">Free this seat</button> ' : '') + (edit ? switchFor(t, s) : '') + '</td></tr>').join('') + '</table></div>').join('');
+  $('seats').querySelectorAll('button').forEach(b => b.onclick = () => { const id = b.closest('[data-id]').dataset.id; b.dataset.c ? run(() => db.update(vacate(b.dataset.c))) : b.dataset.role ? toggle(id, b.dataset.role) : printSlips(id); });
+  if (lobby !== (step() === 0)) { lobby = step() === 0; $('seatbox').open = lobby; }
+}
 
 /* Drawing */
 const yes = v => v ? '<b class="yes">In</b>' : '<span class="wait">Waiting</span>';
@@ -177,8 +238,9 @@ function table() {
   for (const [id, t] of teams()) { const sc = score(id, t); for (const [c, { role }] of seats(id)) out.push([c, 'Team ' + t.no, NAME[role], priv(c).reflect ? 'Yes' : 'No', sc[c].pts.toFixed(1)]); }
   return out.map(r => r.join('\t')).join('\n');
 }
-function slips() {
-  $('slips').innerHTML = teams().map(([id, t]) => '<div class="sheet"><h2>Team ' + t.no + '</h2><p>Go to <b>' + esc(SITE) + '</b></p>' + seats(id).map(([c, { role }]) => '<div class="slip"><b>' + NAME[role] + '</b><span class="code">' + c + '</span><span>Name: ____________________</span></div>').join('') + '</div>').join('');
+function printSlips(only) {
+  $('slips').innerHTML = teams().filter(([id]) => !only || id === only).map(([id, t]) => '<div class="sheet"><h2>Team ' + t.no + '</h2><p>Go to <b>' + esc(SITE) + '</b></p>' + slots(id).filter(s => s.code).map(s => '<div class="slip"><b>' + NAME[s.role] + (s.on ? '' : ' (spare)') + '</b><span class="code">' + s.code + '</span><span>Name: ____________________</span></div>').join('') + '</div>').join('');
+  window.print();
 }
 const SITE = location.href.replace(/control\.html.*$/, '');
 
@@ -192,11 +254,9 @@ function draw() {
   $('next').hidden = s === 8; $('next').textContent = 'Next: ' + (STEPS[s + 1] || ''); $('back').disabled = !s; $('sname').textContent = STEPS[s];
   const p = progress(); if (p !== shown) { const o = $('prog').querySelector('details'), open = o && o.open; $('prog').innerHTML = p; shown = p; if (open && $('prog').querySelector('details')) $('prog').querySelector('details').open = true; if ($('rerun')) $('rerun').onclick = () => run(() => { const n = step() === 2 ? 1 : 2; return db.update({ ['screen/race' + n]: runRace(n - 1), ['game/done' + n]: null }); }); }
   const names = teams().map(([id, t]) => id + t.name).join(); if ($('names').dataset.k !== names) { $('names').dataset.k = names; $('names').innerHTML = teams().map(([id, t]) => '<p><label>Team ' + t.no + ' <input type="text" id="nm-' + id + '" maxlength="24" value="' + esc(t.name || '') + '"></label> <button data-id="' + id + '">Save</button></p>').join(''); $('names').querySelectorAll('button').forEach(b => b.onclick = () => run(() => db.set('team/' + b.dataset.id + '/name', $('nm-' + b.dataset.id).value.trim().slice(0, 24) || null))); }
-  $('seats').innerHTML = teams().map(([id, t]) => '<h3>' + esc(teamName(t)) + '</h3><table>' + seats(id).map(([c, { role }]) => '<tr><td>' + NAME[role] + '</td><td class="code">' + c + '</td><td>' + (taken(c) ? 'Joined' : 'Open') + '</td><td class="n">' + (taken(c) && !PRACTICE ? '<button data-c="' + c + '">Free this seat</button>' : '') + '</td></tr>').join('') + '</table>').join('');
-  $('seats').querySelectorAll('button').forEach(b => b.onclick = () => run(() => db.update({ ['seats/' + all.claims[b.dataset.c]]: null, ['claims/' + b.dataset.c]: null })));
+  roster();
   const open = [...$('recs').querySelectorAll('details')].map(d => d.open); $('recs').innerHTML = records(); [...$('recs').querySelectorAll('details')].forEach((d, i) => d.open = !!open[i]);
   $('pointbox').hidden = s < 6; const p0 = pts(); for (const k in P0) if (document.activeElement !== $('pt-' + k)) $('pt-' + k).value = p0[k];
-  slips();
 }
 // Loading the game file from your computer. It is checked before anything is saved.
 const saveGame = j => db.set('secret/game', JSON.stringify(j));
@@ -210,11 +270,13 @@ const pick = (e, then) => { const f = e.target.files[0]; if (!f) return; $('err'
 function wire() {
   $('next').onclick = () => { const s = step() + 1, m = missing(s); m.length ? ask('Move on to ' + STEPS[s] + '?', m, 'Move on', () => go(s)) : run(() => go(s)); };
   $('back').onclick = () => ask('Go back to ' + STEPS[step() - 1] + '?', ['Nothing is erased. Students will see the earlier step again.'], 'Go back', () => db.set('game/step', step() - 1));
-  $('make').onclick = () => { const sizes = []; for (let i = 1; i <= +$('count').value; i++) sizes.push(+$('size' + i).value); run(() => create(sizes)); };
-  const sizes = () => { $('sizes').innerHTML = Array.from({ length: +$('count').value }, (_, i) => '<label>Team ' + (i + 1) + ' <select id="size' + (i + 1) + '"><option value="6">6 students</option><option value="5">5 students</option></select></label>').join(''); };
-  $('count').onchange = sizes; sizes();
+  const plan = () => { const v = $('students').value.trim(), sizes = /^\d+$/.test(v) ? split(+v) : null; $('make').disabled = !sizes; $('plan').textContent = !v ? '' : sizes ? describe(sizes) : +v === 7 ? 'Seven students can’t be split into teams of four, five, or six. Set up six, and have two students share a role.' : 'Enter a number from 4 to 60.'; return sizes; };
+  $('students').oninput = plan; plan();
+  $('make').onclick = () => { const sizes = plan(); if (sizes) run(() => create(sizes)); };
+  $('addteam').onclick = () => run(addTeam);
+  $('dropteam').onclick = () => { const [id, t] = teams()[teams().length - 1], n = seats(id).filter(([c]) => taken(c)).length; ask('Remove ' + teamName(t) + '?', [PRACTICE || !n ? 'Its codes will stop working.' : n + (n > 1 ? ' students have' : ' student has') + ' joined this team. Their pages will ask them to get a new code from you.'], 'Remove the team', () => dropTeam(id)); };
   $('clear').onclick = () => ask('Clear everything?', ['This erases every code, answer, report, and reflection. It cannot be undone.', 'Copy the points and any writing you need first.'], 'Clear everything', clearAll);
-  $('print').onclick = () => window.print();
+  $('print').onclick = () => printSlips();
   $('copy').onclick = () => navigator.clipboard.writeText(table()).then(() => $('copied').textContent = 'Copied. Paste it into a spreadsheet and match the codes to your list of names.', () => { $('copied').textContent = 'Select and copy this:'; $('raw').hidden = false; $('raw').value = table(); $('raw').select(); });
   for (const k in P0) $('pt-' + k).onchange = e => run(() => db.set('secret/points/' + k, +e.target.value || 0));
   $('gf').onchange = e => pick(e, saveGame);
@@ -230,7 +292,7 @@ function start() {
   if (PRACTICE) G = window.GAME || null;
   db.on('', v => { all = v || {}; if (!PRACTICE && all.secret && all.secret.game) G = JSON.parse(all.secret.game); draw(); }, () => { tried = false; $('login').hidden = false; $('lmsg').textContent = 'That account is not the instructor named in the security rules.'; });
 }
-window.TEST = { runCar, set: g => G = g };
+window.TEST = { runCar, split, total, set: g => G = g };
 (async () => {
   if (PRACTICE) return start();
   try {
