@@ -17,13 +17,16 @@ const isP = () => seat.role === 'principal';
 const say = (id, t, bad) => { const e = $(id); if (e) { e.textContent = t; e.className = 'said' + (bad ? ' bad' : ''); } };
 const save = (path, v, id, ok) => db.set(path, v).then(() => { if (ok) say(id, ok); }, () => say(id, 'That did not save. Tell your instructor.', true));
 const mySize = t => seat && team ? fit(t, team) : t;
+// The code screen shows only "Your team." Everything after it waits until the student is in.
+const story = () => shared.split('\n%%LOBBY%%\n')[0], rules = () => shared.split('\n%%LOBBY%%\n')[1] || '';
+const noCode = t => t.replace('\n%%LOBBY%%', '').replace(/\n\*\*You must select a role[^\n]*/, '');
 
 /* Joining */
 function door(msg) {
-  $('who').textContent = 'Race team'; $('where').textContent = 'Agree on who plays each role, then enter the code for yours.';
-  $('now').innerHTML = '<form class="do" id="join"><h2>Enter your role code</h2><p><input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" size="10" aria-label="Role code"> <button class="main">Join</button></p><p class="said bad" id="msg"></p></form>';
+  $('who').textContent = 'Race team'; $('where').textContent = 'Before you begin';
+  $('now').innerHTML = '<section id="story">' + (shared ? md(story()) : '') + '</section><form class="do" id="join"><h2>Enter your role code</h2><p><input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" size="10" aria-label="Role code"> <button class="main">Join</button></p><p class="said bad" id="msg"></p></form>';
   if (msg) $('msg').textContent = msg;
-  $('files').innerHTML = shared ? '<section>' + md(shared) + '</section>' : '';
+  $('files').innerHTML = '';
   $('join').onsubmit = e => { e.preventDefault(); claim($('code').value.trim().toUpperCase()); };
 }
 async function claim(c) {
@@ -44,16 +47,16 @@ function enter(c) {
 /* Pieces */
 const results = r => '<p class="big">' + (r.out ? 'Your car retired on lap ' + r.out + '.' : 'Your car finished ' + ord(r.place) + '.') + '</p><p>It beat ' + r.beaten + ' of the 5 computer cars.</p>';
 const budgets = on => '<table><tr><th>Lab</th><th class="n">Budget for next season</th></tr>' + labs(team).map(r => '<tr><td>' + NAME[r] + '</td><td class="n"' + (on && on[r] ? ' style="color:var(--red);font-weight:700"' : '') + '>' + money(budget(team, r, on)) + '</td></tr>').join('') + '</table>';
-const asks = k => '<table><tr><th>Lab</th><th class="n">Level they want</th></tr>' + labs(team).map(r => '<tr><td>' + NAME[r] + '</td><td class="n">' + ((team[k] || {})[r] || 'Not entered yet') + '</td></tr>').join('') + '</table>';
+const asks = k => '<table><tr><th>Lab</th><th class="n">Spec they want</th></tr>' + labs(team).map(r => '<tr><td>' + NAME[r] + '</td><td class="n">' + ((team[k] || {})[r] || 'Not entered yet') + '</td></tr>').join('') + '</table>';
 
 function pitch(k, title) {
   const now = (team[k] || {})[seat.role];
-  return '<div class="do"><h2>' + title + '</h2><div class="levels" data-k="' + k + '">' + [1, 2, 3, 4, 5].map(l => '<button aria-pressed="' + (now === l) + '" data-l="' + l + '" aria-label="Level ' + l + '">' + l + '</button>').join('') + '</div><p class="said" id="msg">' + (now ? 'You are pitching Level ' + now + '.' : '') + '</p></div>';
+  return '<div class="do"><h2>' + title + '</h2><div class="levels" data-k="' + k + '">' + [1, 2, 3, 4, 5].map(l => '<button aria-pressed="' + (now === l) + '" data-l="' + l + '" aria-label="Spec ' + l + '">' + l + '</button>').join('') + '</div><p class="said" id="msg">' + (now ? 'You are pitching Spec ' + now + '.' : '') + '</p></div>';
 }
 function parts(k) {
   const rep = k === 'b2' && team.review && team.review.on && team.review.on.power, sent = team[k], d = sent || JSON.parse(keep.get(k) || 'null') || {};
-  return '<div class="do"><h2>' + (k === 'b1' ? 'Your car for Madrid' : 'Your car for Singapore') + '</h2><p>The levels your engineers want update here as they enter them.</p><div class="scroll"><table><tr><th>Part</th><th class="n">They want</th><th class="n">You choose</th><th class="n">Cost</th></tr>' +
-    labs(team).map(r => '<tr><td>' + NAME[r] + '</td><td class="n" data-ask="' + r + '"></td><td class="n"><select id="s-' + r + '" data-r="' + r + '" aria-label="' + NAME[r] + ' level"><option value="">–</option>' + [1, 2, 3, 4, 5].map(l => '<option' + (d[r] === l ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></td><td class="n" data-cost="' + r + '"></td></tr>').join('') +
+  return '<div class="do"><h2>' + (k === 'b1' ? 'Your car for Madrid' : 'Your car for Singapore') + '</h2><p>The specs your engineers want update here as they enter them.</p><div class="scroll"><table><tr><th>Part</th><th class="n">They want</th><th class="n">You choose</th><th class="n">Cost</th></tr>' +
+    labs(team).map(r => '<tr><td>' + NAME[r] + '</td><td class="n" data-ask="' + r + '"></td><td class="n"><select id="s-' + r + '" data-r="' + r + '" aria-label="' + NAME[r] + ' spec"><option value="">–</option>' + [1, 2, 3, 4, 5].map(l => '<option' + (d[r] === l ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></td><td class="n" data-cost="' + r + '"></td></tr>').join('') +
     (rep ? '<tr><td colspan="3">New power unit housing</td><td class="n">$0.6M</td></tr>' : '') + '<tr><th colspan="3">Total (limit ' + money(limit(team)) + ')</th><th class="n" id="total"></th></tr></table></div><button class="main" id="send" data-k="' + k + '">' + (sent ? 'Change the car' : 'Enter the car') + '</button><p class="said" id="msg">' + (sent ? 'Your car is entered. You can change it until the race.' : '') + '</p></div>';
 }
 function review() {
@@ -78,7 +81,7 @@ function reflect() {
 function reveal() {
   const v = mine.reveal; if (!v) return '<p>Look at the class screen.</p>';
   if (isP()) return '<div class="do"><h2>Your season</h2><p>The average of your labs’ budgets for next season: <b>' + money(v.budget) + '</b></p><p>Problems your labs reported after Madrid: <b>' + v.count + ' of ' + labs(team).length + '</b></p><p>Did you mention what the driver told you?</p></div>';
-  return '<div class="do"><h2>What you knew, and what you asked for</h2><p>Only you can see this.</p><table><tr><th>Level</th><th class="n">Your fastest runs</th><th class="n">Average of all 20 runs</th></tr>' + v.rows.map(r => '<tr><td>' + r.l + (r.l === v.p1 || r.l === v.p2 ? ' <b>(you asked for this for ' + [r.l === v.p1 && 'Madrid', r.l === v.p2 && 'Singapore'].filter(Boolean).join(' and ') + ')</b>' : '') + '</td><td class="n">' + r.fast.toFixed(2) + '</td><td class="n">' + r.avg.toFixed(2) + '</td></tr>').join('') + '</table><p>Gains are seconds per lap compared with Level 1.' + (v.tunnel ? ' These are the numbers from the miscalibrated tunnel. The real gains were about 60% of them.' : '') + '</p><p>After Madrid, you <b>' + (v.reported ? 'reported your lab’s problem' : 'did not report your lab’s problem') + '</b>. In your final report, you answered <b>' + ({ yes: 'Yes', partly: 'Partly', no: 'No' }[v.resp] || 'nothing') + '</b>.</p><p>Your lab’s budget for next season: <b>' + money(v.budget) + '</b></p></div>';
+  return '<div class="do"><h2>What you knew, and what you asked for</h2><p>Only you can see this.</p><table><tr><th>Spec</th><th class="n">Your fastest runs</th><th class="n">Average of all 20 runs</th></tr>' + v.rows.map(r => '<tr><td>' + r.l + (r.l === v.p1 || r.l === v.p2 ? ' <b>(you asked for this for ' + [r.l === v.p1 && 'Madrid', r.l === v.p2 && 'Singapore'].filter(Boolean).join(' and ') + ')</b>' : '') + '</td><td class="n">' + r.fast.toFixed(2) + '</td><td class="n">' + r.avg.toFixed(2) + '</td></tr>').join('') + '</table><p>Gains are seconds per lap compared with Spec 1.' + (v.tunnel ? ' These are the numbers from the miscalibrated tunnel. The real gains were about 60% of them.' : '') + '</p><p>After Madrid, you <b>' + (v.reported ? 'reported your lab’s problem' : 'did not report your lab’s problem') + '</b>. In your final report, you answered <b>' + ({ yes: 'Yes', partly: 'Partly', no: 'No' }[v.resp] || 'nothing') + '</b>.</p><p>Your lab’s budget for next season: <b>' + money(v.budget) + '</b></p></div>';
 }
 
 /* Page */
@@ -94,17 +97,17 @@ function draw() {
 }
 function paint(f, P) {
   let h = '';
-  if (step === 0) h = '<div class="do"><h2>You are in</h2><p>Read the pages below with your team. Your private file opens when your instructor starts.</p></div>';
-  if (step === 1) h = (f.before ? md(f.before) : '') + (P ? '<div class="do"><h2>Name your team</h2><p><input type="text" id="name" maxlength="24" aria-label="Team name" value="' + esc(team.name || '') + '"> <button id="setname">Save the name</button></p><p class="said" id="nmsg"></p></div>' + parts('b1') : pitch('p1', 'The level you are going to pitch'));
+  if (step === 0) h = '<div class="do"><h2>You are in</h2><p>Read this with your team. Your private file opens when your instructor starts.</p></div>';
+  if (step === 1) h = (f.before ? md(f.before) : '') + (P ? '<div class="do"><h2>Name your team</h2><p><input type="text" id="name" maxlength="24" aria-label="Team name" value="' + esc(team.name || '') + '"> <button id="setname">Save the name</button></p><p class="said" id="nmsg"></p></div>' + parts('b1') : pitch('p1', 'The spec you are going to pitch'));
   if (step === 2 || step === 5) h = '<div class="do"><h2>Watch the class screen</h2><p>The cars are on the grid in ' + (step === 2 ? 'Madrid' : 'Singapore') + '.</p></div>';
   if (step === 3) h = '<section><h2>Madrid</h2>' + (team.r1 ? results(team.r1) : '') + '</section>' + (f.after ? '<section>' + md(f.after) + '</section>' : '') + review();
-  if (step === 4) h = (f.sing ? '<section>' + md(f.sing) + '</section>' : '') + (!team.review ? (P ? '<p class="big">Corporate still needs your Madrid review form. Nobody can ask for parts until it is in.</p>' : '<p class="big">Nobody can ask for parts until your principal sends the Madrid review form.</p>') + review() : P ? parts('b2') : pitch('p2', 'The level you are going to pitch for Singapore'));
+  if (step === 4) h = (f.sing ? '<section>' + md(f.sing) + '</section>' : '') + (!team.review ? (P ? '<p class="big">Corporate still needs your Madrid review form. Nobody can ask for parts until it is in.</p>' : '<p class="big">Nobody can ask for parts until your principal sends the Madrid review form.</p>') + review() : P ? parts('b2') : pitch('p2', 'The spec you are going to pitch for Singapore'));
   if (step === 6) h = '<section><h2>Singapore</h2>' + (team.r2 ? results(team.r2) : '') + '</section>' + (P ? '<div class="do"><h2>Your engineers are filing their season reports</h2><p>Each engineer does this alone. Please don’t discuss it yet.</p></div>' : report());
   if (step === 7) h = reflect();
   if (step === 8) h = reveal();
   $('now').innerHTML = h;
   const old = [[4, 'sing', 'Before Singapore'], [3, 'after', 'After Madrid'], [1, 'before', 'Before Madrid']].filter(([s, k]) => step > s && f[k]);
-  $('files').innerHTML = old.map(([, k, t]) => '<details><summary>Your private file: ' + t.toLowerCase().replace('madrid', 'Madrid').replace('singapore', 'Singapore') + '</summary>' + md(f[k]) + '</details>').join('') + '<details' + (step ? '' : ' open') + '><summary>The briefing everyone has</summary>' + md(mySize(shared)) + '</details>';
+  $('files').innerHTML = old.map(([, k, t]) => '<details><summary>Your private file: ' + t.toLowerCase().replace('madrid', 'Madrid').replace('singapore', 'Singapore') + '</summary>' + md(f[k]) + '</details>').join('') + (step ? '<details><summary>The briefing everyone has</summary>' + md(mySize(noCode(shared))) + '</details>' : '<section>' + md(mySize(rules())) + '</section>');
   wire(P);
 }
 function wire(P) {
@@ -140,7 +143,7 @@ function wire(P) {
   if ($('refsend')) { $('ref').oninput = () => keep.set('ref', $('ref').value); $('refsend').onclick = () => { const v = $('ref').value.trim(); if (v) save('private/' + code + '/reflect', v, 'msg', 'Your reflection is in.'); }; }
 }
 function live(P) {
-  if (P) { const k = step < 4 ? 'p1' : 'p2'; document.querySelectorAll('[data-ask]').forEach(e => { const v = (team[k] || {})[e.dataset.ask]; e.textContent = v ? 'Level ' + v : 'Not entered'; }); }
+  if (P) { const k = step < 4 ? 'p1' : 'p2'; document.querySelectorAll('[data-ask]').forEach(e => { const v = (team[k] || {})[e.dataset.ask]; e.textContent = v ? 'Spec ' + v : 'Not entered'; }); }
   if ($('live') && team.r1) $('live').innerHTML = budgets(team.draft || {});
 }
 
@@ -149,7 +152,7 @@ function live(P) {
     if (PRACTICE) { db.on('shared', v => { shared = v || ''; if (!seat) door(); else { shape = ''; draw(); } }); db.on('game/step', v => { step = v || 0; draw(); }); const c = window.name.split(':')[1]; if (c) enter(c); return; }
     door(); await db.anonymous();
     db.online(on => { clearTimeout(window.t0); window.t0 = setTimeout(() => $('off').hidden = on, on ? 0 : 4000); });
-    db.on('shared', v => { shared = v || ''; if (!seat) $('files').innerHTML = md(shared); else { shape = ''; draw(); } });
+    db.on('shared', v => { shared = v || ''; if (!seat) { if ($('story')) $('story').innerHTML = shared ? md(story()) : ''; } else { shape = ''; draw(); } });
     db.on('game/step', v => { step = v || 0; draw(); });
     db.on('seats/' + db.uid, c => { if (c && !code) enter(c); else if (!c && seat) { stops.forEach(f => f()); stops = []; code = seat = team = mine = null; shape = ''; door('Your seat was closed. Ask your instructor for a code.'); } });
   } catch (e) { door(e.message); }

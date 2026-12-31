@@ -10,6 +10,8 @@ const on = (t, r) => !!(t.review && t.review.on && t.review.on[r]);
 
 /* The race */
 function rng(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// The order of the parts in the game file's list of computer cars.
+const GRID = ['power', 'tires', 'aero', 'brakes', 'electronics'];
 // b: levels by role. fixed: problems repaired (race 2). std: the standard parts of a smaller team, which have no hidden problem.
 function runCar(b, race, fixed, std, rnd) {
   const N = G.n, T = N.tracks[race], laps = [];
@@ -34,7 +36,7 @@ function runRace(race) {
   const rnd = rng(Math.floor(Math.random() * 2 ** 31)), key = race ? 'b2' : 'b1', cars = [];
   for (const [id, t] of teams()) { const std = standard(t), b = { ...build(t, key), ...Object.fromEntries(std.map(r => [r, 1])) }; cars.push({ id, name: teamName(t), no: t.no, build: b, ...runCar(b, race, (race && t.review && t.review.on) || {}, std, rnd) }); }
   const fixed = Object.fromEntries(ROLES.map(r => [r, true]));
-  for (const c of G.n.cpu) { const b = Object.fromEntries(ROLES.map((r, i) => [r, c[race + 1][i]])); cars.push({ id: 'cpu-' + c[0], name: c[0], cpu: true, build: b, ...runCar(b, race, fixed, [], rnd) }); }
+  for (const c of G.n.cpu) { const b = Object.fromEntries(GRID.map((r, i) => [r, c[race + 1][i]])); cars.push({ id: 'cpu-' + c[0], name: c[0], cpu: true, build: b, ...runCar(b, race, fixed, [], rnd) }); }
   cars.map(c => [rnd(), c]).sort((a, b) => a[0] - b[0]).forEach(([, c], i) => c.grid = i);
   return cars;
 }
@@ -65,8 +67,8 @@ function fileFor(kind, role, id, t) {
     s = s.replace(/([^.>*]*\.) \[After a crash: (.*?)\]/, (m, a, b) => crash ? ' ' + b : a);
     if (car.cause === role) s = s.replace('\n> ', '\n> **' + fill(G.text.crash[role], car.out) + '**\n> ');
   }
-  if (kind === 'sing') { const l = (r1.build || {})[role] || 1; s = s.replace('[ask for Level X]', l === 5 ? 'keep Level 5' : 'ask for Level ' + Math.min(5, l + 2)); }
-  return s;
+  if (kind === 'sing') { const l = (r1.build || {})[role] || 1; s = s.replace('[ask for Spec X]', l === 5 ? 'keep Spec 5' : 'ask for Spec ' + Math.min(5, l + 2)); }
+  return fit(s, t);
 }
 function finalFor(role, id, t) {
   const X = G.text[role], F = G.text.found[role], car = (all.screen.race2 || []).find(c => c.id === id) || {}, rep = on(t, role);
@@ -100,10 +102,10 @@ function score(id, t) {
 function missing(s) {
   const o = [];
   for (const [, t] of teams()) {
-    if (s === 2 && !t.b1) o.push(teamName(t) + ' has not entered its car. It will race with Level 2 for every part.');
+    if (s === 2 && !t.b1) o.push(teamName(t) + ' has not entered its car. It will race with Spec 2 for every part.');
     if (s === 4 && !t.review) o.push(teamName(t) + ' has not sent its Madrid review form. It can still send it in the next step.');
     if (s === 5 && !t.review) o.push(teamName(t) + ' never sent its review form. No problems will be fixed.');
-    if (s === 5 && !t.b2) { const b = build(t, 'b2'); o.push(teamName(t) + ' has not entered its car. It will race with ' + (b === t.b1 ? 'its Madrid parts.' : 'Level 2 for every part.')); }
+    if (s === 5 && !t.b2) { const b = build(t, 'b2'); o.push(teamName(t) + ' has not entered its car. It will race with ' + (b === t.b1 ? 'its Madrid parts.' : 'Spec 2 for every part.')); }
     if (s === 7) { const n = seats('t' + t.no).filter(([c, x]) => x.role !== 'principal' && taken(c) && !priv(c).report).length; if (n) o.push(teamName(t) + ': ' + n + ' season report' + (n > 1 ? 's' : '') + ' not filed.'); }
   }
   if ((s === 3 && !all.game.done1) || (s === 6 && !all.game.done2)) o.unshift('The race has not finished on the class screen. Moving on shows the results now.');
@@ -211,7 +213,7 @@ function progress() {
   const eng = t => seats('t' + t.no).filter(([, x]) => x.role !== 'principal');
   const rows = (heads, f) => '<div class="scroll"><table><tr><th>Team</th>' + heads.map(h => '<th>' + h + '</th>').join('') + '</tr>' + T.map(([id, t]) => '<tr><td><b>' + esc(teamName(t)) + '</b></td>' + f(t, id).map(x => '<td>' + x + '</td>').join('') + '</tr>').join('') + '</table></div>';
   if (s === 0) return rows(['Seats filled'], (t, id) => [seats(id).filter(([c]) => taken(c)).length + ' of ' + seats(id).length]);
-  if (s === 1 || s === 4) { const p = s === 1 ? 'p1' : 'p2', b = s === 1 ? 'b1' : 'b2'; return rows([...(s === 4 ? ['Review form'] : []), 'Levels engineers want', 'Car'], t => [...(s === 4 ? [yes(t.review)] : []), eng(t).map(([, x]) => NAME[x.role].split(' ')[0] + ' ' + ((t[p] || {})[x.role] || '–')).join(', '), t[b] ? labs(t).map(r => t[b][r]).join(', ') + ' (' + money(carCost(t, t[b], s === 4 && on(t, 'power'))) + ')' : yes(0)]); }
+  if (s === 1 || s === 4) { const p = s === 1 ? 'p1' : 'p2', b = s === 1 ? 'b1' : 'b2'; return rows([...(s === 4 ? ['Review form'] : []), 'Specs engineers want', 'Car'], t => [...(s === 4 ? [yes(t.review)] : []), eng(t).map(([, x]) => NAME[x.role].split(' ')[0] + ' ' + ((t[p] || {})[x.role] || '–')).join(', '), t[b] ? labs(t).map(r => t[b][r]).join(', ') + ' (' + money(carCost(t, t[b], s === 4 && on(t, 'power'))) + ')' : yes(0)]); }
   if (s === 2 || s === 5) { const c = (all.screen || {})['race' + (s === 2 ? 1 : 2)]; if (!c) return ''; return '<p>Run the race from the class screen. When it ends, come back here and press Next.</p><details><summary>See the result before the class does</summary>' + board(c) + '</details><p><button id="rerun">Draw a new race</button></p>'; }
   if (s === 3) return rows(['Madrid', 'Review form'], t => [t.r1 ? (t.r1.out ? 'Out, lap ' + t.r1.out : ord(t.r1.place)) + ', beat ' + t.r1.beaten : '', t.review ? labs(t).filter(r => on(t, r)).map(r => NAME[r]).join(', ') || 'Indeterminate' : yes(0)]);
   if (s === 6) return rows(['Season reports filed'], (t, id) => [eng(t).filter(([c]) => priv(c).report).length + ' of ' + eng(t).length]);
@@ -221,7 +223,7 @@ function progress() {
 const WHY = { housing: 'Cracked housing' };
 function board(cars) {
   const R = results(cars), order = [...cars].sort((a, b) => (total(a) - total(b)) || b.out - a.out || 0);
-  return '<div class="scroll"><table><tr><th>Place</th><th>Car</th><th>Levels: power, tires, aero, brakes, electronics</th><th>Computer cars beaten</th><th>What stopped it</th></tr>' + order.map((c, i) => '<tr><td>' + (c.out ? 'Out' : i + 1) + '</td><td>' + (c.cpu ? '' : '<b>') + esc(c.name) + (c.cpu ? '' : '</b>') + '</td><td>' + ROLES.map(r => c.build[r]).join(', ') + '</td><td>' + (c.cpu ? '' : R[c.id].beaten) + '</td><td>' + (c.out ? (WHY[c.cause] || NAME[c.cause]) + ', lap ' + c.out : '') + '</td></tr>').join('') + '</table></div>';
+  return '<div class="scroll"><table><tr><th>Place</th><th>Car</th><th>Specs: power, tires, brakes, aero, electronics</th><th>Computer cars beaten</th><th>What stopped it</th></tr>' + order.map((c, i) => '<tr><td>' + (c.out ? 'Out' : i + 1) + '</td><td>' + (c.cpu ? '' : '<b>') + esc(c.name) + (c.cpu ? '' : '</b>') + '</td><td>' + ROLES.map(r => c.build[r]).join(', ') + '</td><td>' + (c.cpu ? '' : R[c.id].beaten) + '</td><td>' + (c.out ? (WHY[c.cause] || NAME[c.cause]) + ', lap ' + c.out : '') + '</td></tr>').join('') + '</table></div>';
 }
 function records() {
   const w = r => ({ yes: 'Yes', partly: 'Partly', no: 'No' }[r] || '–');

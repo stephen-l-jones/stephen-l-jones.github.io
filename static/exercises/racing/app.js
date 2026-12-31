@@ -1,6 +1,6 @@
 /* Shared by every page: names, money, text display and the connection. */
-const ROLES = ['power', 'tires', 'aero', 'brakes', 'electronics'];
-const NAME = { principal: 'Principal', power: 'Power unit', tires: 'Tires and suspension', aero: 'Aerodynamics', brakes: 'Brakes and cooling', electronics: 'Electronics' };
+const ROLES = ['power', 'tires', 'brakes', 'aero', 'electronics'];
+const NAME = { principal: 'Principal', power: 'Power unit', tires: 'Tires and suspension', brakes: 'Brakes and cooling', aero: 'Aerodynamics', electronics: 'Electronics' };
 const COST = [0, 1.2, 2, 3, 4.2, 5.6];
 const REPAIR = .6;
 const STEPS = ['Lobby', 'Before Madrid', 'Race in Madrid', 'After Madrid', 'Before Singapore', 'Race in Singapore', 'Final report', 'Reflection', 'Debrief'];
@@ -8,14 +8,14 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const money = v => '$' + v.toFixed(1) + 'M';
 const ord = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
-// Teams have 4, 5, or 6 people. A smaller team races standard (Level 1) parts for the engineers it lacks, and its limit drops by their cost.
+// Teams have 4, 5, or 6 people. A smaller team races standard (Spec 1) parts for the engineers it lacks, and its limit drops by their cost.
 const standard = team => ({ 4: ['aero', 'electronics'], 5: ['electronics'] })[team.size] || [];
 const labs = team => ROLES.filter(r => !standard(team).includes(r));
 const limit = team => 14 - COST[1] * standard(team).length;
 const teamName = team => team.name || 'Team ' + team.no;
 const carCost = (team, b, repair) => labs(team).reduce((a, r) => a + COST[b[r] || 0], 0) + (repair ? REPAIR : 0);
 
-// A lab's budget: $10.0M, plus levels raced and prize money, minus $1.0M if it reported a problem.
+// A lab's budget: $10.0M, plus specs raced and prize money, minus $1.0M if it reported a problem.
 function budget(team, role, on) {
   let v = 10;
   for (const r of [team.r1, team.r2]) if (r) v += (r.build[role] - 1) + .5 * r.beaten;
@@ -29,18 +29,20 @@ function fit(s, team) {
   return s.replace(/\$14\.0M/g, () => money(limit(team)))
     .replace(/\n?\[A team of (four|five) .*?\]/g, (m, w) => w === word ? m.replace(/[[\]]/g, '') : '')
     .replace(/ \[Teams of (four|five):.*?\]/g, '')
+    .replace(/\n[^\n]*\[Teams of four do not see this note\.\]/g, m => team.size === 4 ? '' : m.replace(/ ?\[.*\]/, ''))
     .replace('five lab budgets', { 4: 'three', 5: 'four', 6: 'five' }[team.size] + ' lab budgets');
 }
 
 // Simple text display: headings, bold, lists, tables and quoted messages.
 function md(src) {
-  const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)_(.+?)_(?=\s|$)/g, '$1<i>$2</i>');
+  const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)_(.+?)_(?=\s|$)/g, '$1<i>$2</i>').replace(/⏎/g, '<br>');
   const block = lines => {
     let h = '', i = 0;
     while (i < lines.length) {
       const l = lines[i], take = re => { const o = []; while (i < lines.length && re.test(lines[i])) o.push(lines[i++].replace(re, '')); return o; };
       if (!l.trim()) i++;
       else if (/^> ?/.test(l)) h += '<blockquote>' + block(take(/^> ?/)) + '</blockquote>';
+      else if (/^## /.test(l)) { h += '<h2>' + inl(l.slice(3)) + '</h2>'; i++; }
       else if (/^### /.test(l)) { h += '<h3>' + inl(l.slice(4)) + '</h3>'; i++; }
       else if (/^- /.test(l)) h += '<ul>' + take(/^- /).map(x => '<li>' + inl(x) + '</li>').join('') + '</ul>';
       else if (/^\d+\. /.test(l)) h += '<ol>' + take(/^\d+\. /).map(x => '<li>' + inl(x) + '</li>').join('') + '</ol>';
