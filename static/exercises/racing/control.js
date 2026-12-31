@@ -198,6 +198,15 @@ function draw() {
   $('pointbox').hidden = s < 6; const p0 = pts(); for (const k in P0) if (document.activeElement !== $('pt-' + k)) $('pt-' + k).value = p0[k];
   slips();
 }
+// Loading the game file from your computer. It is checked before anything is saved.
+const saveGame = j => db.set('secret/game', JSON.stringify(j));
+async function readGame(f) {
+  const t = await f.text(); let j;
+  try { j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { throw Error('the game file has a typing mistake in it, so nothing was changed. ' + e.message); }
+  if (!j.text || !j.n || !j.text.shared || !j.n.runs || !['principal', ...ROLES].every(r => j.text[r])) throw Error('that is not a complete game file, so nothing was changed.');
+  return j;
+}
+const pick = (e, then) => { const f = e.target.files[0]; if (!f) return; $('err').textContent = $('gfsaid').textContent = ''; run(async () => { try { await then(await readGame(f)); } finally { e.target.value = ''; } }); };
 function wire() {
   $('next').onclick = () => { const s = step() + 1, m = missing(s); m.length ? ask('Move on to ' + STEPS[s] + '?', m, 'Move on', () => go(s)) : run(() => go(s)); };
   $('back').onclick = () => ask('Go back to ' + STEPS[step() - 1] + '?', ['Nothing is erased. Students will see the earlier step again.'], 'Go back', () => db.set('game/step', step() - 1));
@@ -208,7 +217,13 @@ function wire() {
   $('print').onclick = () => window.print();
   $('copy').onclick = () => navigator.clipboard.writeText(table()).then(() => $('copied').textContent = 'Copied. Paste it into a spreadsheet and match the codes to your list of names.', () => { $('copied').textContent = 'Select and copy this:'; $('raw').hidden = false; $('raw').value = table(); $('raw').select(); });
   for (const k in P0) $('pt-' + k).onchange = e => run(() => db.set('secret/points/' + k, +e.target.value || 0));
-  $('gf').onchange = async e => run(async () => { const t = await e.target.files[0].text(), j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (!j.text || !j.n) throw Error('That is not the game file.'); await db.set('secret/game', JSON.stringify(j)); });
+  $('gf').onchange = e => pick(e, saveGame);
+  $('swap').hidden = PRACTICE; $('gfnew').onclick = () => $('gf2').click();
+  $('gf2').onchange = e => pick(e, async j => {
+    const save = async () => { await saveGame(j); $('gfsaid').textContent = 'Done. The new game file is in use.'; };
+    if (!teams().length) return save();
+    ask('Replace the game file now?', ['Codes already exist. Students keep the briefing and messages they already have, so they could see a mix of old and new.', 'It is safer to clear everything, replace the file, and then create new codes.'], 'Replace it anyway', save);
+  });
 }
 function start() {
   if (tried) return; tried = true; wire();
