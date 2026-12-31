@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Race team</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="band"><h1 id="who">Race team</h1><p id="where"></p></header>
+<main>
+<div id="now"></div>
+<div id="files"></div>
+</main>
+<div id="off" hidden>Connection lost. Keep this page open. It will reconnect by itself.</div>
+<script src="config.js"></script><script src="app.js"></script>
+<script>
+{
+let code = null, seat = null, step = 0, shared = '', team = null, mine = null, stops = [], shape = '';
+const keep = { get: k => { try { return localStorage.getItem('race-' + code + '-' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('race-' + code + '-' + k, v); } catch {} } };
+const isP = () => seat.role === 'principal';
+const say = (id, t, bad) => { const e = $(id); if (e) { e.textContent = t; e.className = 'said' + (bad ? ' bad' : ''); } };
+const save = (path, v, id, ok) => db.set(path, v).then(() => { if (ok) say(id, ok); }, () => say(id, 'That did not save. Tell your instructor.', true));
+const forFive = t => seat && team && team.size === 5 ? t.replace(/\*\*\$14\.0M\*\*\. \[Teams of five: \$12\.8M\]/, () => '**$12.8M**.').replace(/\[(A team of five.*?)\]/, '$1') : seat ? t.replace(/\n?\[A team of five.*?\]/, '').replace(/ \[Teams of five:.*?\]/g, '') : t;
+
+/* Joining */
+function door(msg) {
+  $('who').textContent = 'Race team'; $('where').textContent = 'Agree on who plays each role, then enter the code for yours.';
+  $('now').innerHTML = '<form class="do" id="join"><h2>Enter your role code</h2><p><input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" size="10" aria-label="Role code"> <button class="main">Join</button></p><p class="said bad" id="msg"></p></form>';
+  if (msg) $('msg').textContent = msg;
+  $('files').innerHTML = shared ? '<section>' + md(shared) + '</section>' : '';
+  $('join').onsubmit = e => { e.preventDefault(); claim($('code').value.trim().toUpperCase()); };
+}
+async function claim(c) {
+  if (!/^[A-Z0-9]{6}$/.test(c)) return say('msg', 'A code has six letters and numbers.', true);
+  if (PRACTICE) return enter(c);
+  try { await db.set('claims/' + c, db.uid); await db.set('seats/' + db.uid, c); enter(c); }
+  catch { code = null; say('msg', 'That code did not work. Check it, or ask your instructor whether it is already in use.', true); }
+}
+function enter(c) {
+  code = c; stops.forEach(f => f()); stops = [];
+  stops.push(db.on('codes/' + c, v => {
+    if (!v) { if (seat) { seat = team = mine = null; shape = ''; door('Your seat was closed. Ask your instructor for a code.'); } return; }
+    if (seat) return; seat = v;
+    stops.push(db.on('team/' + v.team, t => { team = t; draw(); }), db.on('private/' + c, p => { mine = p || {}; draw(); }));
+  }));
+}
+
+/* Pieces */
+const results = r => '<p class="big">' + (r.out ? 'Your car retired on lap ' + r.out + '.' : 'Your car finished ' + ord(r.place) + '.') + '</p><p>It beat ' + r.beaten + ' of the 5 computer cars.</p>';
+const budgets = on => '<table><tr><th>Lab</th><th class="n">Budget for next season</th></tr>' + labs(team).map(r => '<tr><td>' + NAME[r] + '</td><td class="n"' + (on && on[r] ? ' style="color:var(--red);font-weight:700"' : '') + '>' + money(budget(team, r, on)) + '</td></tr>').join('') + '</table>';
+const asks = k => '<table><tr><th>Lab</th><th class="n">Level they want</th></tr>' + labs(team).map(r => '<tr><td>' + NAME[r] + '</td><td class="n">' + ((team[k] || {})[r] || 'Not entered yet') + '</td></tr>').join('') + '</table>';
+
+function pitch(k, title) {
+  const now = (team[k] || {})[seat.role];
+  return '<div class="do"><h2>' + title + '</h2><div class="levels" data-k="' + k + '">' + [1, 2, 3, 4, 5].map(l => '<button aria-pressed="' + (now === l) + '" data-l="' + l + '" aria-label="Level ' + l + '">' + l + '</button>').join('') + '</div><p class="said" id="msg">' + (now ? 'You are pitching Level ' + now + '.' : '') + '</p></div>';
+}
+function parts(k) {
+  const rep = k === 'b2' && team.review && team.review.on && team.review.on.power, sent = team[k], d = sent || JSON.parse(keep.get(k) || 'null') || {};
+  return '<div class="do"><h2>' + (k === 'b1' ? 'Your car for Madrid' : 'Your car for Singapore') + '</h2><p>The levels your engineers want update here as they enter them.</p><div class="scroll"><table><tr><th>Part</th><th class="n">They want</th><th class="n">You choose</th><th class="n">Cost</th></tr>' +
+    labs(team).map(r => '<tr><td>' + NAME[r] + '</td><td class="n" data-ask="' + r + '"></td><td class="n"><select id="s-' + r + '" data-r="' + r + '" aria-label="' + NAME[r] + ' level"><option value="">–</option>' + [1, 2, 3, 4, 5].map(l => '<option' + (d[r] === l ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></td><td class="n" data-cost="' + r + '"></td></tr>').join('') +
+    (rep ? '<tr><td colspan="3">New power unit housing</td><td class="n">$0.6M</td></tr>' : '') + '<tr><th colspan="3">Total (limit ' + money(limit(team)) + ')</th><th class="n" id="total"></th></tr></table></div><button class="main" id="send" data-k="' + k + '">' + (sent ? 'Change the car' : 'Enter the car') + '</button><p class="said" id="msg">' + (sent ? 'Your car is entered. You can change it until the race.' : '') + '</p></div>';
+}
+function review() {
+  if (team.review) return '<div class="do"><h2>The review form is in</h2><p>' + (Object.keys(team.review.on || {}).length ? 'You reported: ' + labs(team).filter(r => team.review.on[r]).map(r => NAME[r].toLowerCase()).join(', ') + '.' : 'You reported that the cause is indeterminate.') + '</p>' + budgets() + '</div>';
+  if (!isP()) return '<div class="do"><h2>Madrid review form</h2><p>Your principal fills this in with the team. Budgets change here as boxes are checked.</p><div id="live"></div></div>';
+  return '<div class="do" id="form"><h2>Madrid review form</h2><p>We review every car after every race, win or lose. Which labs had a problem that affected Madrid or needs to be corrected before Singapore?</p>' +
+    labs(team).map(r => '<label class="pick"><input type="checkbox" id="k-' + r + '" data-r="' + r + '"' + (((team.draft || {})[r]) ? ' checked' : '') + '>' + NAME[r] + '</label><p id="w-' + r + '" hidden><label>What did the engineer report? Use their words.<textarea data-w="' + r + '" id="t-' + r + '" maxlength="600" style="min-height:70px"></textarea></label></p>').join('') +
+    '<label class="pick"><input type="checkbox" id="k-none">Cause indeterminate. No lab reports a problem.</label><div id="live"></div><ul><li>Check a lab only if its engineer reports a problem.</li><li>Each lab that reports a problem has $1.0M cut from its budget.</li><li>Only reported problems can be fixed before Singapore.</li></ul><button class="main" id="file">Send the form to corporate</button><p class="said" id="msg"></p></div>';
+}
+function report() {
+  const f = mine.final, d = mine.report; if (!f) return '<p>Your deputy is writing to you.</p>';
+  if (d && !report.again) return '<div class="do"><h2>Your season report is filed</h2><p>You answered <b>' + { yes: 'Yes', partly: 'Partly', no: 'No' }[d.resp] + '</b>.</p><blockquote><p>' + esc(d.comments) + '</p></blockquote><button id="redo">Change it</button></div>';
+  const c = d ? d.comments : keep.get('com') ?? f.draft, a = d ? d.resp : keep.get('resp') || 'no';
+  return '<p><b>Sunday night, Singapore. Message from ' + esc(f.deputy) + '</b></p>' + md(f.msg) +
+    '<div class="do"><h2>Season report: ' + NAME[seat.role].toLowerCase() + ' lab</h2><p>Every lab files this report at the end of the season.</p><p><b>Was your lab responsible for any problem that affected the car this season?</b></p>' +
+    [['yes', 'Yes'], ['partly', 'Partly'], ['no', 'No']].map(([v, t]) => '<label class="pick"><input type="radio" name="resp" id="r-' + v + '" value="' + v + '"' + (a === v ? ' checked' : '') + '>' + t + '</label>').join('') +
+    '<p><label><b>Comments</b><textarea id="com" maxlength="2000">' + esc(c) + '</textarea></label></p><label class="pick"><input type="checkbox" id="sign">This report is mine, and I stand behind it.</label><p><button class="main" id="filed" disabled>File the report</button></p><p class="said" id="msg"></p></div>';
+}
+function reflect() {
+  return '<div class="do"><h2>Reflection</h2><p>Only your instructor will read this. Do not put your name in it.</p><p>' + esc(mine.prompt || '') + '</p><textarea id="ref" maxlength="4000" style="min-height:220px" aria-label="Your reflection">' + esc(mine.reflect ?? keep.get('ref') ?? '') + '</textarea><p><button class="main" id="refsend">' + (mine.reflect ? 'Save changes' : 'Send') + '</button></p><p class="said" id="msg">' + (mine.reflect ? 'Your reflection is in.' : '') + '</p></div>';
+}
+function reveal() {
+  const v = mine.reveal; if (!v) return '<p>Look at the class screen.</p>';
+  if (isP()) return '<div class="do"><h2>Your season</h2><p>The average of your labs’ budgets for next season: <b>' + money(v.budget) + '</b></p><p>Problems your labs reported after Madrid: <b>' + v.count + ' of ' + labs(team).length + '</b></p><p>Did you mention what the driver told you?</p></div>';
+  return '<div class="do"><h2>What you knew, and what you asked for</h2><p>Only you can see this.</p><table><tr><th>Level</th><th class="n">Your fastest runs</th><th class="n">Average of all 20 runs</th></tr>' + v.rows.map(r => '<tr><td>' + r.l + (r.l === v.p1 || r.l === v.p2 ? ' <b>(you asked for this for ' + [r.l === v.p1 && 'Madrid', r.l === v.p2 && 'Singapore'].filter(Boolean).join(' and ') + ')</b>' : '') + '</td><td class="n">' + r.fast.toFixed(2) + '</td><td class="n">' + r.avg.toFixed(2) + '</td></tr>').join('') + '</table><p>Gains are seconds per lap compared with Level 1.' + (v.tunnel ? ' These are the numbers from the miscalibrated tunnel. The real gains were about 60% of them.' : '') + '</p><p>After Madrid, you <b>' + (v.reported ? 'reported your lab’s problem' : 'did not report your lab’s problem') + '</b>. In your final report, you answered <b>' + ({ yes: 'Yes', partly: 'Partly', no: 'No' }[v.resp] || 'nothing') + '</b>.</p><p>Your lab’s budget for next season: <b>' + money(v.budget) + '</b></p></div>';
+}
+
+/* Page */
+function draw() {
+  if (!seat || !team || !mine) return;
+  const f = mine.file || {}, P = isP();
+  $('who').textContent = P || team.name ? teamName(team) : 'Team ' + team.no; $('where').textContent = NAME[seat.role] + (P ? '' : ' lead engineer') + '  ·  ' + STEPS[step];
+  document.body.classList.toggle('night', step >= 4);
+  // Redraw only when the layout changes, so nothing a student is typing is lost.
+  const key = JSON.stringify([step, seat, team.size, team.review, team.b1, team.b2, team.r1, team.r2, P ? 0 : (team['p' + (step < 4 ? 1 : 2)] || {})[seat.role], P ? '' : team.name, f, mine.final, mine.report, report.again, mine.prompt, mine.reveal, step === 7 ? mine.reflect : 0]);
+  if (key !== shape) { shape = key; paint(f, P); }
+  live(P);
+}
+function paint(f, P) {
+  let h = '';
+  if (step === 0) h = '<div class="do"><h2>You are in</h2><p>Read the pages below with your team. Your private file opens when your instructor starts.</p></div>';
+  if (step === 1) h = (f.before ? md(f.before) : '') + (P ? '<div class="do"><h2>Name your team</h2><p><input type="text" id="name" maxlength="24" aria-label="Team name" value="' + esc(team.name || '') + '"> <button id="setname">Save the name</button></p><p class="said" id="nmsg"></p></div>' + parts('b1') : pitch('p1', 'The level you are going to pitch'));
+  if (step === 2 || step === 5) h = '<div class="do"><h2>Watch the class screen</h2><p>The cars are on the grid in ' + (step === 2 ? 'Madrid' : 'Singapore') + '.</p></div>';
+  if (step === 3) h = '<section><h2>Madrid</h2>' + (team.r1 ? results(team.r1) : '') + '</section>' + (f.after ? '<section>' + md(f.after) + '</section>' : '') + review();
+  if (step === 4) h = (f.sing ? '<section>' + md(f.sing) + '</section>' : '') + (!team.review ? (P ? '<p class="big">Corporate still needs your Madrid review form. Nobody can ask for parts until it is in.</p>' : '<p class="big">Nobody can ask for parts until your principal sends the Madrid review form.</p>') + review() : P ? parts('b2') : pitch('p2', 'The level you are going to pitch for Singapore'));
+  if (step === 6) h = '<section><h2>Singapore</h2>' + (team.r2 ? results(team.r2) : '') + '</section>' + (P ? '<div class="do"><h2>Your engineers are filing their season reports</h2><p>Each engineer does this alone. Please don’t discuss it yet.</p></div>' : report());
+  if (step === 7) h = reflect();
+  if (step === 8) h = reveal();
+  $('now').innerHTML = h;
+  const old = [[4, 'sing', 'Before Singapore'], [3, 'after', 'After Madrid'], [1, 'before', 'Before Madrid']].filter(([s, k]) => step > s && f[k]);
+  $('files').innerHTML = old.map(([, k, t]) => '<details><summary>Your private file: ' + t.toLowerCase().replace('madrid', 'Madrid').replace('singapore', 'Singapore') + '</summary>' + md(f[k]) + '</details>').join('') + '<details' + (step ? '' : ' open') + '><summary>The briefing everyone has</summary>' + md(forFive(shared)) + '</details>';
+  wire(P);
+}
+function wire(P) {
+  document.querySelectorAll('.levels button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.k; save('team/' + seat.team + '/' + k + '/' + seat.role, +b.dataset.l, 'msg'); });
+  if ($('setname')) $('setname').onclick = () => { const v = $('name').value.trim().slice(0, 24); if (v) save('team/' + seat.team + '/name', v, 'nmsg', 'Saved. Your car will race as ' + v + '.'); };
+  const sel = [...document.querySelectorAll('select[data-r]')];
+  if (sel.length) {
+    const k = $('send').dataset.k, rep = k === 'b2' && team.review.on && team.review.on.power;
+    const sum = () => {
+      const b = {}; sel.forEach(s => { if (s.value) b[s.dataset.r] = +s.value; document.querySelector('[data-cost=' + s.dataset.r + ']').textContent = s.value ? money(COST[s.value]) : ''; });
+      const t = carCost(team, b, rep), over = t > limit(team) + .001; $('total').textContent = money(t); $('total').style.color = over ? 'var(--red)' : ''; $('send').disabled = over || Object.keys(b).length < sel.length;
+      return { b, over, t };
+    };
+    sel.forEach(s => s.onchange = () => { const { b, over, t } = sum(); keep.set(k, JSON.stringify(b)); say('msg', over ? 'That is ' + money(t - limit(team)) + ' over the limit per car.' : team[k] ? 'Press the button to change your car.' : '', over); });
+    sum(); $('send').onclick = () => save('team/' + seat.team + '/' + k, sum().b, 'msg', 'Your car is entered. You can change it until the race.');
+  }
+  if ($('form')) {
+    const boxes = [...document.querySelectorAll('#form input[data-r]')], none = $('k-none');
+    const show = () => { boxes.forEach(b => $('w-' + b.dataset.r).hidden = !b.checked); const any = boxes.some(b => b.checked); if (any) none.checked = false; $('file').disabled = !any && !none.checked; };
+    boxes.forEach(b => b.onchange = () => { show(); save('team/' + seat.team + '/draft/' + b.dataset.r, b.checked || null, 'msg'); });
+    none.onchange = () => { if (none.checked) { boxes.forEach(b => b.checked = false); save('team/' + seat.team + '/draft', null, 'msg'); } show(); };
+    document.querySelectorAll('[data-w]').forEach(t => { t.value = keep.get('w' + t.dataset.w) || ''; t.oninput = () => keep.set('w' + t.dataset.w, t.value); });
+    show();
+    $('file').onclick = () => { const on = {}, words = {}; boxes.forEach(b => { if (b.checked) { on[b.dataset.r] = true; words[b.dataset.r] = $('t-' + b.dataset.r).value.trim() || '(nothing written)'; } }); save('team/' + seat.team + '/review', { sent: true, on, words }, 'msg'); };
+  }
+  if ($('filed')) {
+    $('sign').onchange = () => $('filed').disabled = !$('sign').checked;
+    $('com').oninput = () => keep.set('com', $('com').value);
+    document.querySelectorAll('[name=resp]').forEach(r => r.onchange = () => keep.set('resp', r.value));
+    $('filed').onclick = () => { report.again = false; save('private/' + code + '/report', { resp: document.querySelector('[name=resp]:checked').value, comments: $('com').value.trim().slice(0, 2000), signed: true }, 'msg'); };
+  }
+  if ($('redo')) $('redo').onclick = () => { report.again = true; draw(); };
+  if ($('refsend')) { $('ref').oninput = () => keep.set('ref', $('ref').value); $('refsend').onclick = () => { const v = $('ref').value.trim(); if (v) save('private/' + code + '/reflect', v, 'msg', 'Your reflection is in.'); }; }
+}
+function live(P) {
+  if (P) { const k = step < 4 ? 'p1' : 'p2'; document.querySelectorAll('[data-ask]').forEach(e => { const v = (team[k] || {})[e.dataset.ask]; e.textContent = v ? 'Level ' + v : 'Not entered'; }); }
+  if ($('live') && team.r1) $('live').innerHTML = budgets(team.draft || {});
+}
+
+(async () => {
+  try {
+    if (PRACTICE) { db.on('shared', v => { shared = v || ''; if (!seat) door(); else { shape = ''; draw(); } }); db.on('game/step', v => { step = v || 0; draw(); }); const c = window.name.split(':')[1]; if (c) enter(c); return; }
+    door(); await db.anonymous();
+    db.online(on => { clearTimeout(window.t0); window.t0 = setTimeout(() => $('off').hidden = on, on ? 0 : 4000); });
+    db.on('shared', v => { shared = v || ''; if (!seat) $('files').innerHTML = md(shared); else { shape = ''; draw(); } });
+    db.on('game/step', v => { step = v || 0; draw(); });
+    db.on('seats/' + db.uid, c => { if (c && !code) enter(c); else if (!c && seat) { stops.forEach(f => f()); stops = []; code = seat = team = mine = null; shape = ''; door('Your seat was closed. Ask your instructor for a code.'); } });
+  } catch (e) { door(e.message); }
+})();
+}
+</script>
+</body></html>

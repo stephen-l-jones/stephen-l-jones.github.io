@@ -7,6 +7,8 @@
 	export let cardCategory = '';
 
 	let href: string = navPage.folder.concat(navPage.folder === '' ? '' : '/', navPage.slug);
+	// An exercise is a folder of static files, whose relative links need the trailing slash.
+	if (navPage.folder === 'exercises') href += '/';
 </script>
 
 <Card {href} target="_self" {cardCategory}>

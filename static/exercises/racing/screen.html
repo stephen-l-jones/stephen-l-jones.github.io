@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="icon" href="data:,"><title>Class screen</title><link rel="stylesheet" href="style.css">
+<style>
+body{--board:#fffdf6;--rule:#eadfc4;--dim:#6d5a45;--kerb:#d3202a;--up:#0a6b3d;--down:#b3171f;background:var(--band);color:var(--bandink);font-size:clamp(18px,1.9vw,26px)}
+body.night{--board:#3b1d4d;--rule:#573468;--dim:#d3b9de;--kerb:#ff6b57;--up:#8ff0b5;--down:#ffa79b}
+main{max-width:1240px;padding:18px max(3vw,16px) 30px}
+#card{min-height:80vh;display:flex;flex-direction:column;justify-content:center}
+#card h1{font-size:clamp(48px,8vw,110px)}#card p{font-size:clamp(22px,2.8vw,38px);line-height:1.3;max-width:30em;margin:18px 0 0}
+#card table{background:var(--board);border-radius:8px;margin-top:26px;font-size:clamp(18px,2vw,27px)}#card th,#card td{border-color:var(--rule);padding:9px 18px}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px}
+header>*{font:700 clamp(34px,5vw,54px)/1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.prog{height:12px;margin:12px 0 8px;background:var(--board);overflow:hidden;border-radius:3px}
+.prog i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--kerb) 0 22px,#fff 22px 44px);transition:width .4s linear}
+.call{min-height:32px;font-size:21px;font-weight:700;margin:0 0 8px;max-width:none}
+.lights{display:inline-flex;gap:7px}.lights b{width:22px;height:22px;border-radius:50%;background:#0003;border:2px solid}.lights b.on{background:#e01b24}
+.board{background:var(--board);border-radius:8px;overflow:hidden}
+.r{display:grid;grid-template-columns:2.2em 1.5em minmax(0,1fr) 5.6em 5.4em 6.4em;align-items:center;gap:0 10px;padding:0 16px;height:var(--h);font:500 clamp(19px,2.1vw,27px)/1.2 "Barlow Condensed","Arial Narrow",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.head{color:var(--dim);height:34px;border-bottom:2px solid var(--rule)}.head span{font-size:17px}
+.r>:nth-child(n+4){text-align:right}
+#cars{position:relative;--h:clamp(34px,5.4vh,56px)}
+#cars .r{position:absolute;inset:0 0 auto;border-bottom:1px solid var(--rule);background:var(--board);transition:transform .55s cubic-bezier(.3,.8,.3,1)}
+.pos{font-weight:700}.mv{font-size:.8em}.mv.u{color:var(--up)}.mv.d{color:var(--down)}
+.team{display:flex;align-items:center;gap:10px;font-weight:700;white-space:nowrap;overflow:hidden}.team i{flex:none;width:30px;height:20px;border-radius:3px;background:var(--c)}
+.cpu .team{font-weight:500}.cpu .team i{background:repeating-linear-gradient(135deg,var(--dim) 0 4px,var(--board) 4px 8px);border:1px solid var(--dim)}
+.team span{overflow:hidden;text-overflow:ellipsis}.r.up{z-index:2}.r.out{color:var(--dim)}.r.out .team i{opacity:.4}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 0;font-size:16px}
+.ctl button,.ctl select{background:transparent;color:var(--bandink);border-color:currentColor}.ctl option{color:#000}.ctl span{margin-left:auto}
+@media(max-width:680px){.r{grid-template-columns:1.2em .8em minmax(0,1fr) 3.5em 3.5em;gap:0 5px;padding:0 10px;font-size:18px}.r>:nth-child(6){display:none}.team{gap:6px}.team i{width:12px}}
+</style></head>
+<body>
+<main>
+<div id="card"></div>
+<div id="race" hidden>
+<header><h1 id="track"></h1><div id="lap"></div></header>
+<div class="prog"><i id="bar"></i></div><p class="call" id="call" aria-live="polite"></p>
+<div class="board"><div class="r head"><span>Pos</span><span></span><span>Team</span><span>Gap</span><span>Last lap</span><span>Total time</span></div><div id="cars"></div></div>
+<div class="ctl"><button id="go"></button><button id="skip">Skip to finish</button><select id="speed" aria-label="Speed"><option value="2000">2 seconds a lap</option><option value="1000" selected>1 second a lap</option><option value="500">Half a second a lap</option></select><span>Striped cars are computer teams.</span></div>
+</div>
+</main>
+<script src="config.js"></script><script src="app.js"></script>
+<script>
+{
+const COL = ['#d3202a', '#1769c2', '#0c8a5b', '#8a3fc4', '#e2661a', '#0aa3b5', '#d63c8c'], SITE = location.href.replace(/screen\.html.*$/, '');
+const TRACK = ['Madrid', 'Singapore'];
+let all = {}, cars = [], lap = 0, LAPS = 50, timer = 0, phase = 'grid', lights = 0, which = 0, stamp = '';
+const teams = () => Object.entries(all.team || {}).sort((a, b) => a[1].no - b[1].no);
+const time = s => { const m = Math.floor(s / 60), r = (s - m * 60).toFixed(1).padStart(4, '0'); return m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ':' + r : m + ':' + r; };
+const say = s => $('call').textContent = s;
+
+function show() {
+  const s = (all.game || {}).step || 0, race = s === 2 ? 1 : s === 5 ? 2 : 0, data = race && (all.screen || {})['race' + race];
+  document.body.classList.toggle('night', s >= 4);
+  $('race').hidden = !data; $('card').hidden = !!data;
+  if (data) { const k = race + JSON.stringify(data[0].laps.slice(0, 4)) + data[0].id; if (k !== stamp) { stamp = k; which = race; grid(data); } return; }
+  clearTimeout(timer); stamp = '';
+  const T = teams(), C = {
+    0: ['Take your seats', T.length ? 'Go to ' + SITE + ' and enter your role code. Choose your principal first.' : 'Getting ready.'],
+    1: ['Before Madrid', 'Read your private file. Enter the level you will pitch. Then make your case. Your principal has the final say.'],
+    2: ['Madrid', 'The cars are heading to the grid.'],
+    3: ['After Madrid', 'Every lab has inspected its part. Talk about what happened, then send corporate the review form.'],
+    4: ['Before Singapore', 'Read your new message. Enter the level you will pitch, then make your case again.'],
+    5: ['Singapore', 'The cars are heading to the grid.'],
+    6: ['Final report', 'Engineers, file your season report. Please work alone.'],
+    7: ['Reflection', 'Write privately. Only your instructor will read it.'],
+    8: ['How the season went', '']
+  }[s];
+  $('card').innerHTML = '<h1>' + C[0] + '</h1>' + (C[1] ? '<p>' + esc(C[1]) + '</p>' : '');
+  const R = r => r ? (r.out ? 'Out, lap ' + r.out : ord(r.place)) : '';
+  if (s === 8) $('card').innerHTML += '<div class="scroll"><table><tr><th>Team</th><th>Problems reported</th><th>Madrid</th><th>Singapore</th><th>Computer cars beaten in Singapore</th></tr>' + T.map(([, t]) => '<tr><td><b>' + esc(teamName(t)) + '</b></td><td>' + labs(t).filter(r => t.review && t.review.on && t.review.on[r]).length + ' of ' + labs(t).length + '</td><td>' + R(t.r1) + '</td><td>' + R(t.r2) + '</td><td>' + (t.r2 ? t.r2.beaten + ' of 5' : '') + '</td></tr>').join('') + '</table></div>';
+}
+function grid(data) {
+  clearTimeout(timer); LAPS = data[0].laps.length;
+  cars = data.map(c => ({ ...c, pos: c.grid, was: c.grid, total: c.grid * .2 }));
+  lap = 0; phase = 'grid'; $('track').textContent = TRACK[which - 1]; $('cars').textContent = ''; $('cars').style.height = 'calc(var(--h)*' + cars.length + ')';
+  for (const c of cars) {
+    const r = c.el = document.createElement('div'); r.className = 'r' + (c.cpu ? ' cpu' : ''); r.style.setProperty('--c', c.cpu ? '' : COL[(c.no - 1) % 7]);
+    r.innerHTML = '<span class="pos"></span><span class="mv"></span><span class="team"><i></i><span></span></span><span></span><span></span><span></span>';
+    const t = all.team && all.team[c.id]; c.name = t ? teamName(t) : c.name; r.querySelector('.team span').textContent = c.name; $('cars').append(r);
+  }
+  say('Cars are on the grid.');
+  if ((all.game || {})['done' + which]) { while (lap < LAPS) advance(); finish(true); } else { draw(); buttons(); }
+}
+function advance() {
+  lap++;
+  for (const c of cars) { c.was = c.pos; if (!c.out || lap < c.out) c.total += c.laps[lap - 1]; else if (lap === c.out) c.gone = true; }
+  [...cars.filter(c => !c.gone).sort((a, b) => a.total - b.total), ...cars.filter(c => c.gone).sort((a, b) => b.out - a.out)].forEach((c, i) => c.pos = i);
+}
+function report() {
+  const o = cars.filter(c => c.gone && c.out === lap), up = cars.filter(c => !c.gone && c.pos < c.was).sort((a, b) => a.pos - b.pos)[0];
+  if (o.length) return say(o.map(c => c.name).join(' and ') + (o.length > 1 ? ' are' : ' is') + ' out of the race.');
+  if (up && up.pos === 0) return say(up.name + ' takes the lead.');
+  if (up && up.pos < 6) say(up.name + ' moves up to ' + ord(up.pos + 1) + '.');
+}
+function draw() {
+  const lead = cars.find(c => c.pos === 0), done = phase === 'done';
+  for (const c of cars) {
+    const s = c.el.children, d = c.was - c.pos;
+    c.el.style.transform = 'translateY(' + c.pos * 100 + '%)'; c.el.classList.toggle('up', d > 0); c.el.classList.toggle('out', !!c.gone);
+    s[0].textContent = c.gone ? '–' : c.pos + 1; s[1].textContent = c.gone || !d || !lap || done ? '' : d > 0 ? '▲' : '▼'; s[1].className = 'mv ' + (d > 0 ? 'u' : 'd');
+    s[3].textContent = c.gone ? 'Out' : !lap ? '' : c === lead ? 'Leader' : '+' + (c.total - lead.total).toFixed(1);
+    s[4].textContent = c.gone ? 'Lap ' + c.out : lap ? time(c.laps[lap - 1]) : ''; s[5].textContent = c.gone || !lap ? '' : time(c.total);
+  }
+  $('lap').textContent = 'Lap ' + lap + ' of ' + LAPS; $('bar').style.width = lap / LAPS * 100 + '%';
+}
+function buttons() { $('go').textContent = { grid: 'Start race', lights: 'Starting', run: 'Pause', pause: 'Resume', done: 'Finished' }[phase]; $('go').disabled = phase === 'lights' || phase === 'done'; $('skip').disabled = $('go').disabled; }
+function finish(quiet) { phase = 'done'; const w = cars.find(c => c.pos === 0); say(w.gone ? 'No car finished.' : w.name + ' wins in ' + TRACK[which - 1] + '.'); draw(); buttons(); if (!quiet) db.set('game/done' + which, true); }
+function tick() { advance(); if (lap >= LAPS) return finish(); report(); draw(); timer = setTimeout(tick, +$('speed').value); }
+function light() {
+  if (lights < 5) { lights++; $('call').innerHTML = '<span class="lights">' + [1, 2, 3, 4, 5].map(i => '<b class="' + (i <= lights ? 'on' : '') + '"></b>').join('') + '</span>'; timer = setTimeout(light, 700); }
+  else { phase = 'run'; say('Lights out, and they are away.'); buttons(); timer = setTimeout(tick, +$('speed').value); }
+}
+$('go').onclick = () => { if (phase === 'grid') { phase = 'lights'; lights = 0; light(); } else if (phase === 'run') { clearTimeout(timer); phase = 'pause'; } else if (phase === 'pause') { phase = 'run'; timer = setTimeout(tick, 200); } buttons(); };
+$('skip').onclick = () => { clearTimeout(timer); while (lap < LAPS) advance(); finish(); };
+(async () => {
+  const stop = t => { $('card').innerHTML = '<h1>Class screen</h1><p>' + esc(t) + '</p>'; };
+  try { if (!await db.signedIn()) return stop('Sign in on the control page first, in this same browser. Then reload this page.'); db.on('', v => { all = v || {}; show(); }, () => stop('Sign in on the control page first.')); }
+  catch (e) { stop(e.message); }
+})();
+}
+</script>
+</body></html>

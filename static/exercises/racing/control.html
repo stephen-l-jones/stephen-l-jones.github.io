@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="icon" href="data:,"><title>Race control</title><link rel="stylesheet" href="style.css">
+<style>
+main{max-width:1100px}
+#steps{list-style:none;display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0 0 22px;max-width:none}
+#steps li{padding:6px 12px;border:2px solid var(--line);border-radius:6px;margin:0;font-size:15px}
+#steps li[aria-current]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#next{font-size:20px;min-height:54px}
+.yes{color:var(--ok)}.wait{color:var(--soft)}
+.code{font-family:Consolas,Menlo,monospace;font-weight:700;letter-spacing:.08em}
+#sizes{display:flex;flex-wrap:wrap;gap:10px 22px;margin:14px 0}
+#pointbox input{width:90px}
+dialog{border:3px solid var(--ink);border-radius:8px;padding:24px;max-width:560px;color:var(--ink)}
+#slips{display:none}
+@media print{body>*:not(#slips){display:none!important}#slips{display:block}.sheet{break-after:page;padding:20px}.slip{display:flex;justify-content:space-between;align-items:center;border:1px dashed #000;padding:20px;font-size:19px}.slip .code{font-size:28px}}
+</style></head>
+<body>
+<header class="band"><h1>Race control</h1><p>Only you should have this page open. Don’t project it.</p></header>
+<main>
+<section id="login" hidden><form id="lform" class="do"><h2>Sign in</h2><p><label>Email<br><input type="email" id="email" autocomplete="username"></label></p><p><label>Password<br><input type="password" id="pass" autocomplete="current-password"></label></p><button class="main">Sign in</button></form><p class="said bad" id="lmsg"></p></section>
+<section id="need" hidden><div class="do"><h2>Load the game file</h2><p>Choose <b>game-file.js</b> from the keep-private folder on your computer. You only do this once.</p><input type="file" id="gf" accept=".js"></div></section>
+<div id="panel" hidden>
+<section id="setup"><div class="do"><h2>Set up the teams</h2><p><label>How many teams? <select id="count"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option selected>7</option></select></label></p><div id="sizes"></div><button class="main" id="make">Create the codes</button></div></section>
+<div id="run" hidden>
+<ol id="steps"></ol>
+<section class="do"><h2 id="sname"></h2><div id="prog"></div><div class="row"><button class="main" id="next"></button><button id="back">Back one step</button><a href="screen.html" target="_blank" rel="noopener">Open the class screen</a></div></section>
+<section><h2>What each person knew, said, and signed</h2><div id="recs"></div></section>
+<section id="pointbox" hidden><h2>Points</h2><p>These values are placeholders until you settle them. Points are worked out here and never saved online.</p>
+<div class="row"><label>Standard score <input type="text" inputmode="decimal" id="pt-std"></label><label>Points per $1.0M <input type="text" inputmode="decimal" id="pt-rate"></label><label>Reported after Madrid <input type="text" inputmode="decimal" id="pt-rep"></label><label>Owned it at the end <input type="text" inputmode="decimal" id="pt-own"></label></div>
+<p style="margin-top:14px"><button id="copy">Copy the points for Canvas</button></p><p class="said" id="copied"></p><textarea id="raw" hidden></textarea></section>
+<section><details><summary>Team names</summary><div id="names"></div></details><details><summary>Codes and seats</summary><p><button id="print">Print the code slips</button></p><div id="seats"></div></details><details><summary>Clear everything after class</summary><p><button id="clear">Clear everything</button></p></details></section>
+</div></div>
+<p class="said bad" id="err"></p>
+</main>
+<dialog id="dlg"><h2 id="dt"></h2><ul id="dl"></ul><div class="row"><button class="main" id="dy"></button><button onclick="this.closest('dialog').close()">Cancel</button></div></dialog>
+<div id="slips"></div>
+<script src="config.js"></script><script src="app.js"></script><script>if (window.name.startsWith("practice:")) document.write('<script src="../keep-private/game-file.js"><\/script>');</script><script src="control.js"></script>
+</body></html>

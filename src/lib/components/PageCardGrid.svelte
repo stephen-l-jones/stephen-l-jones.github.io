@@ -11,6 +11,8 @@
 				? 'article'
 				: navPage.folder === 'cases'
 				? 'case'
+				: navPage.folder === 'exercises'
+				? 'exercise'
 				: ''}
 			includeSubtitle={false}
 		/>
