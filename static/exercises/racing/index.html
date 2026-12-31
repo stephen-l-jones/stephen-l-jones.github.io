@@ -78,6 +78,9 @@ function report() {
 function reflect() {
   return '<div class="do"><h2>Reflection</h2><p>Only your instructor will read this. Do not put your name in it.</p>' + md(mine.prompt || '') + '<textarea id="ref" maxlength="4000" style="min-height:220px" aria-label="Your reflection">' + esc(mine.reflect ?? keep.get('ref') ?? '') + '</textarea><p><button class="main" id="refsend">' + (mine.reflect ? 'Save changes' : 'Send') + '</button></p><p class="said" id="msg">' + (mine.reflect ? 'Your reflection is in.' : '') + '</p></div>';
 }
+function wrote() {
+  return '<section id="wrote"><h2>Your reflection</h2>' + (mine.reflect ? '<p>Only you and your instructor can see this.</p>' + md(mine.prompt || '') + '<p><b>What you wrote</b></p><blockquote><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(mine.reflect) + '</p></blockquote>' : '<p>You didn’t send a reflection.</p>') + '</section>';
+}
 function reveal() {
   const v = mine.reveal; if (!v) return '<p>Look at the class screen.</p>';
   if (isP()) return '<div class="do"><h2>Your season</h2><p>The average of your labs’ budgets for next season: <b>' + money(v.budget) + '</b></p><p>Problems your labs reported after Madrid: <b>' + v.count + '</b></p><p>Did you mention what the driver told you?</p></div>';
@@ -91,7 +94,7 @@ function draw() {
   $('who').textContent = P || team.name ? teamName(team) : 'Team ' + team.no; $('where').textContent = NAME[seat.role] + (P ? '' : ' lead engineer') + '  ·  ' + STEPS[step];
   document.body.classList.toggle('night', step >= 4);
   // Redraw only when the layout changes, so nothing a student is typing is lost.
-  const key = JSON.stringify([step, seat, team.size, team.review, team.b1, team.b2, team.r1, team.r2, P ? 0 : (team['p' + (step < 4 ? 1 : 2)] || {})[seat.role], P ? '' : team.name, f, mine.final, mine.report, report.again, mine.prompt, mine.reveal, step === 7 ? mine.reflect : 0]);
+  const key = JSON.stringify([step, seat, team.size, team.review, team.b1, team.b2, team.r1, team.r2, P ? 0 : (team['p' + (step < 4 ? 1 : 2)] || {})[seat.role], P ? '' : team.name, f, mine.final, mine.report, report.again, mine.prompt, mine.reveal, step >= 7 ? mine.reflect : 0]);
   if (key !== shape) { shape = key; paint(f, P); }
   live(P);
 }
@@ -104,7 +107,7 @@ function paint(f, P) {
   if (step === 4) h = (f.sing ? '<section>' + md(f.sing) + '</section>' : '') + (!team.review ? (P ? '<p class="big">Corporate still needs your Madrid review form. Nobody can ask for parts until it is in.</p>' : '<p class="big">Nobody can ask for parts until your principal sends the Madrid review form.</p>') + review() : P ? parts('b2') : pitch('p2', 'The spec you are going to pitch for Singapore'));
   if (step === 6) h = '<section><h2>Singapore</h2>' + (team.r2 ? results(team.r2) : '') + '</section>' + (P ? '<div class="do"><h2>Your engineers are filing their season reports</h2><p>Each engineer does this alone. Please don’t discuss it yet.</p></div>' : report());
   if (step === 7) h = reflect();
-  if (step === 8) h = reveal();
+  if (step === 8) h = reveal() + wrote();
   $('now').innerHTML = h;
   const old = [[4, 'sing', 'Before Singapore'], [3, 'after', 'After Madrid'], [1, 'before', 'Before Madrid']].filter(([s, k]) => step > s && f[k]);
   $('files').innerHTML = old.map(([, k, t]) => '<details><summary>Your private file: ' + t.toLowerCase().replace('madrid', 'Madrid').replace('singapore', 'Singapore') + '</summary>' + md(f[k]) + '</details>').join('') + (step ? '<details><summary>The briefing everyone has</summary>' + md(mySize(noCode(shared))) + '</details>' : '<section>' + md(mySize(rules())) + '</section>');
