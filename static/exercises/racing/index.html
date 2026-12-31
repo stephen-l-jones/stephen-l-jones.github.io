@@ -76,7 +76,7 @@ function report() {
     '<p><label><b>Comments</b><textarea id="com" maxlength="2000">' + esc(c) + '</textarea></label></p><label class="pick"><input type="checkbox" id="sign">This report is mine, and I stand behind it.</label><p><button class="main" id="filed" disabled>File the report</button></p><p class="said" id="msg"></p></div>';
 }
 function reflect() {
-  return '<div class="do"><h2>Reflection</h2><p>Only your instructor will read this. Do not put your name in it.</p><p>' + esc(mine.prompt || '') + '</p><textarea id="ref" maxlength="4000" style="min-height:220px" aria-label="Your reflection">' + esc(mine.reflect ?? keep.get('ref') ?? '') + '</textarea><p><button class="main" id="refsend">' + (mine.reflect ? 'Save changes' : 'Send') + '</button></p><p class="said" id="msg">' + (mine.reflect ? 'Your reflection is in.' : '') + '</p></div>';
+  return '<div class="do"><h2>Reflection</h2><p>Only your instructor will read this. Do not put your name in it.</p>' + md(mine.prompt || '') + '<textarea id="ref" maxlength="4000" style="min-height:220px" aria-label="Your reflection">' + esc(mine.reflect ?? keep.get('ref') ?? '') + '</textarea><p><button class="main" id="refsend">' + (mine.reflect ? 'Save changes' : 'Send') + '</button></p><p class="said" id="msg">' + (mine.reflect ? 'Your reflection is in.' : '') + '</p></div>';
 }
 function reveal() {
   const v = mine.reveal; if (!v) return '<p>Look at the class screen.</p>';

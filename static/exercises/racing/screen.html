@@ -57,15 +57,15 @@ function show() {
   if (data) { const k = race + JSON.stringify(data[0].laps.slice(0, 4)) + data[0].id; if (k !== stamp) { stamp = k; which = race; grid(data); } return; }
   clearTimeout(timer); stamp = '';
   const T = teams(), C = {
-    0: ['Take your seats', T.length ? 'Go to ' + SITE + ' and enter your role code. Choose your principal first.' : 'Getting ready.'],
+    0: ['Choose your role', T.length ? 'Go to ' + SITE + ' and enter your role code.' : 'Getting ready.'],
     1: ['Before Madrid', 'Read your private file. Enter the spec you will pitch. Then make your case. Your principal has the final say.'],
     2: ['Madrid', 'The cars are heading to the grid.'],
-    3: ['After Madrid', 'Every lab has inspected its part. Talk about what happened, then send corporate the review form.'],
+    3: ['After Madrid', 'Every lab has inspected its part. Talk about what happened, then send corporate the review.'],
     4: ['Before Singapore', 'Read your new message. Enter the spec you will pitch, then make your case again.'],
     5: ['Singapore', 'The cars are heading to the grid.'],
     6: ['Final report', 'Engineers, file your season report. Please work alone.'],
     7: ['Reflection', 'Write privately. Only your instructor will read it.'],
-    8: ['How the season went', '']
+    8: ['Season results', '']
   }[s];
   $('card').innerHTML = '<h1>' + C[0] + '</h1>' + (C[1] ? '<p>' + esc(C[1]) + '</p>' : '');
   const R = r => r ? (r.out ? 'Out, lap ' + r.out : ord(r.place)) : '';
