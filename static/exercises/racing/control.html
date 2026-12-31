@@ -35,13 +35,15 @@ dialog{border:3px solid var(--ink);border-radius:8px;padding:24px;max-width:560p
 <section id="pointbox" hidden><h2>Points</h2><p>These values are placeholders until you settle them. Points are worked out here and never saved online.</p>
 <div class="row"><label>Standard score <input type="text" inputmode="decimal" id="pt-std"></label><label>Points per $1.0M <input type="text" inputmode="decimal" id="pt-rate"></label><label>Reported after Madrid <input type="text" inputmode="decimal" id="pt-rep"></label><label>Owned it at the end <input type="text" inputmode="decimal" id="pt-own"></label></div>
 <p style="margin-top:14px"><button id="copy">Copy the points for Canvas</button></p><p class="said" id="copied"></p><textarea id="raw" hidden></textarea></section>
+<section><h2>Save the class data</h2><p>Download a spreadsheet with everything above: specs, results, what each person reported and signed, reflections, and points. It has role codes, not names. Do this after the reflections are in and before you clear everything.</p>
+<div class="row"><label>Class <input type="text" id="label" maxlength="60" placeholder="Winter 2027, Section A" autocomplete="off"></label><button id="data">Download the class data</button></div><p class="said" id="datasaid" aria-live="polite"></p></section>
 <section><details><summary>Team names</summary><div id="names"></div></details><details><summary>Clear everything after class</summary><p><button id="clear">Clear everything</button></p></details></section>
 </div>
 <section id="swap"><details><summary>Replace the game file</summary><p>Use this after you edit <b>game-file.js</b> on your computer. Do it before you create the codes for a class.</p><p><button id="gfnew">Replace the game file</button><input type="file" id="gf2" accept=".js" hidden></p><p class="said" id="gfsaid"></p></details></section>
 </div>
 <p class="said bad" id="err"></p>
 </main>
-<dialog id="dlg"><h2 id="dt"></h2><ul id="dl"></ul><div class="row"><button class="main" id="dy"></button><button onclick="this.closest('dialog').close()">Cancel</button></div></dialog>
+<dialog id="dlg"><h2 id="dt"></h2><ul id="dl"></ul><div class="row"><button id="dd" hidden>Download the class data</button><button class="main" id="dy"></button><button onclick="this.closest('dialog').close()">Cancel</button></div></dialog>
 <div id="slips"></div>
 <script src="config.js"></script><script src="app.js"></script><script>if (window.name.startsWith("practice:")) document.write('<script src="../keep-private/game-file.js"><\/script>');</script><script src="control.js"></script>
 </body></html>

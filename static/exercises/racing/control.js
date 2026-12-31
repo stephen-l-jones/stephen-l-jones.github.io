@@ -1,6 +1,6 @@
 /* Your control page. Everything secret comes from the game file, not from this page. */
 {
-let G = null, all = {}, shown = '', tried = false, lobby = null;
+let G = null, all = {}, shown = '', tried = false, lobby = null, saved = '';
 const step = () => (all.game && all.game.step) || 0;
 const teams = () => Object.entries(all.team || {}).sort((a, b) => a[1].no - b[1].no);
 const seats = t => Object.entries(all.codes || {}).filter(([, c]) => c.team === t).sort((a, b) => Object.keys(NAME).indexOf(a[1].role) - Object.keys(NAME).indexOf(b[1].role));
@@ -130,8 +130,8 @@ async function go(s) {
   await db.update(ch);
 }
 function ask(title, list, yes, act) {
-  $('dt').textContent = title; $('dl').innerHTML = list.map(x => '<li>' + esc(x) + '</li>').join(''); $('dy').textContent = yes;
-  $('dy').onclick = () => { $('dlg').close(); run(act); }; $('dlg').showModal();
+  $('dd').hidden = true; $('dt').textContent = title; $('dl').innerHTML = list.map(x => '<li>' + esc(x) + '</li>').join(''); $('dy').textContent = yes;
+  $('dy').onclick = () => { $('dlg').close(); run(act); }; if (!$('dlg').open) $('dlg').showModal();
 }
 const run = f => Promise.resolve().then(f).catch(e => { $('err').textContent = 'That did not work: ' + e.message; });
 
@@ -240,6 +240,49 @@ function table() {
   for (const [id, t] of teams()) { const sc = score(id, t); for (const [c, { role }] of seats(id)) out.push([c, 'Team ' + t.no, NAME[role], priv(c).reflect ? 'Yes' : 'No', sc[c].pts.toFixed(1)]); }
   return out.map(r => r.join('\t')).join('\n');
 }
+/* The class data as a spreadsheet: one row for each seat, with no student names. */
+function dataRows() {
+  const out = [], p = pts(), word = { yes: 'Yes', partly: 'Partly', no: 'No' };
+  for (const [id, t] of teams()) {
+    const sc = t.r2 ? score(id, t) : {}, S = seats(id), eng = S.filter(([, x]) => x.role !== 'principal');
+    const raced = [1, 2].map(i => (((all.screen || {})['race' + i] || []).find(c => c.id === id) || { build: {} }));
+    const result = i => { const x = t['r' + i], city = i === 1 ? 'Madrid ' : 'Singapore ', why = raced[i - 1].cause; return { [city + 'place']: x ? (x.out ? 'Out' : x.place) : '', [city + 'out on lap']: x && x.out ? x.out : '', [city + 'stopped by']: x && x.out ? WHY[why] || NAME[why] || '' : '', [city + 'computer cars beaten']: x ? x.beaten : '' }; };
+    for (const [c, { role }] of S) {
+      const P = role === 'principal', v = priv(c), rep = v.report || {}, s = sc[c];
+      out.push({
+        'Team': t.no, 'Team name': t.name || '', 'Team size': t.size, 'Role': NAME[role], 'Code': c, 'Joined': taken(c) ? 'Yes' : 'No',
+        'Madrid spec asked for': P ? '' : (t.p1 || {})[role] || '', 'Madrid spec raced': P ? '' : raced[0].build[role] || '',
+        'Singapore spec asked for': P ? '' : (t.p2 || {})[role] || '', 'Singapore spec raced': P ? '' : raced[1].build[role] || '',
+        ...result(1), ...result(2),
+        'Problem reported after Madrid': P || !t.review ? '' : on(t, role) ? 'Yes' : 'No', 'Words on the review form': P ? '' : ((t.review || {}).words || {})[role] || '',
+        'Problems the team reported': t.review ? labs(t).filter(x => on(t, x)).length : '',
+        'Season report: responsible': word[rep.resp] || '', 'Season report: comments': rep.comments || '',
+        'Season report: changed the draft': v.report && v.final ? (rep.comments.trim() === v.final.draft.trim() ? 'No' : 'Yes') : '',
+        'Reflection': v.reflect || '',
+        'Budget ($M)': t.r2 ? +(P ? eng.reduce((a, [k, x]) => a + lastBudget(t, x.role, k), 0) / eng.length : lastBudget(t, role, c)).toFixed(2) : '',
+        'Points': s ? +s.pts.toFixed(1) : '',
+        'Setting: standard score': p.std, 'Setting: points per $1.0M': p.rate, 'Setting: reported after Madrid': p.rep, 'Setting: owned it at the end': p.own,
+        'Setting: Singapore failure share (signShare)': G.n.signShare, 'Setting: all race numbers': JSON.stringify(G.n)
+      });
+    }
+  }
+  return out;
+}
+// Text a student typed is kept as text, so a spreadsheet never runs it as a formula or turns a code such as 3467E8 into a number.
+const cell = v => { let s = String(v ?? '').replace(/\r\n?/g, '\n'); if (typeof v === 'string' && /^\s*[=+\-@]|^\d+E\d+$/i.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+function download() {
+  const rows = dataRows(), label = $('label').value.trim(), now = new Date(), date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(x => String(x).padStart(2, '0')).join('-');
+  const full = rows.map(x => ({ 'Class': label, 'Downloaded': date, 'Step': STEPS[step()], ...x }));
+  const csv = '\ufeff' + [Object.keys(full[0]), ...full.map(x => Object.values(x))].map(x => x.map(cell).join(',')).join('\r\n') + '\r\n';
+  const a = document.createElement('a'), name = 'racing ' + (label.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() || 'class') + ' ' + date + '.csv';
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  saved = JSON.stringify(rows); return 'Sent “' + name + '” to your downloads, with ' + rows.length + ' rows. Open it to check it before you clear anything.';
+}
+function askClear() {
+  const now = JSON.stringify(dataRows());
+  ask('Clear everything?', ['This erases every code, answer, report, and reflection. It cannot be undone.', saved === now ? 'You downloaded the class data, and nothing has changed since then.' : saved ? 'Something has changed since you downloaded the class data. Download it again to keep the latest.' : 'You have not downloaded the class data since you opened this page. Download it first if you want to keep it.'], 'Clear everything', clearAll);
+  $('dd').hidden = false; $('dd').onclick = () => { $('datasaid').textContent = download(); askClear(); };
+}
 function printSlips(only) {
   $('slips').innerHTML = teams().filter(([id]) => !only || id === only).map(([id, t]) => '<div class="sheet"><h2>Team ' + t.no + '</h2><p>Go to <b>' + esc(SITE) + '</b></p>' + slots(id).filter(s => s.code).map(s => '<div class="slip"><b>' + NAME[s.role] + (s.on ? '' : ' (spare)') + '</b><span class="code">' + s.code + '</span><span>Name: ____________________</span></div>').join('') + '</div>').join('');
   window.print();
@@ -277,7 +320,8 @@ function wire() {
   $('make').onclick = () => { const sizes = plan(); if (sizes) run(() => create(sizes)); };
   $('addteam').onclick = () => run(addTeam);
   $('dropteam').onclick = () => { const [id, t] = teams()[teams().length - 1], n = seats(id).filter(([c]) => taken(c)).length; ask('Remove ' + teamName(t) + '?', [PRACTICE || !n ? 'Its codes will stop working.' : n + (n > 1 ? ' students have' : ' student has') + ' joined this team. Their pages will ask them to get a new code from you.'], 'Remove the team', () => dropTeam(id)); };
-  $('clear').onclick = () => ask('Clear everything?', ['This erases every code, answer, report, and reflection. It cannot be undone.', 'Copy the points and any writing you need first.'], 'Clear everything', clearAll);
+  $('clear').onclick = askClear;
+  $('data').onclick = () => run(() => { $('err').textContent = ''; $('datasaid').textContent = download(); });
   $('print').onclick = () => printSlips();
   $('copy').onclick = () => navigator.clipboard.writeText(table()).then(() => $('copied').textContent = 'Copied. Paste it into a spreadsheet and match the codes to your list of names.', () => { $('copied').textContent = 'Select and copy this:'; $('raw').hidden = false; $('raw').value = table(); $('raw').select(); });
   for (const k in P0) $('pt-' + k).onchange = e => run(() => db.set('secret/points/' + k, +e.target.value || 0));
